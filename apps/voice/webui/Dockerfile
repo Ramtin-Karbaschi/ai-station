@@ -15,3 +15,11 @@ COPY patch_sso_backend.py /tmp/patch_sso_backend.py
 COPY station_sso_audit.py /app/backend/open_webui/utils/station_sso_audit.py
 RUN python /tmp/patch_sso_backend.py /app/backend/open_webui \
     && rm /tmp/patch_sso_backend.py
+
+COPY patch_audio_router.py /tmp/patch_audio_router.py
+RUN python /tmp/patch_audio_router.py \
+      --input /app/backend/open_webui/routers/audio.py \
+      --output /tmp/audio.py \
+    && mv /tmp/audio.py /app/backend/open_webui/routers/audio.py \
+    && rm /tmp/patch_audio_router.py
+COPY station_silence.py /app/backend/open_webui/utils/station_silence.py
