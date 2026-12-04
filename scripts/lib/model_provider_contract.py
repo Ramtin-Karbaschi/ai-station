@@ -130,6 +130,7 @@ def validate(sources: dict[str, Any]) -> list[str]:
     errors: list[str] = []
     catalog = sources["catalog"].get("models") or []
     registry = sources["registry"].get("models") or {}
+    utility_routes = sources["registry"].get("utility_routes") or {}
     providers = sources["providers"].get("providers") or {}
     routes = sources["litellm"].get("model_list") or []
     services = _services(sources["compose"])
@@ -146,7 +147,25 @@ def validate(sources: dict[str, Any]) -> list[str]:
             owners[catalog_id] = provider_name
     route_by_name = {route.get("model_name"): route for route in routes}
     catalog_by_id = {item.get("id"): item for item in catalog}
-    for row in build_matrix(sources):
+    rows = build_matrix(sources)
+    declared_names = [row.public_model_id for row in rows] + list(utility_routes)
+    errors += _duplicates(declared_names, "public model declarations")
+    for name in sorted(set(route_by_name) - set(declared_names), key=str):
+        errors.append(f"LiteLLM: undeclared public route {name}")
+    for name, spec in utility_routes.items():
+        route = route_by_name.get(name)
+        if not route:
+            errors.append(f"{name}: missing LiteLLM utility route")
+            continue
+        mode = (route.get("model_info") or {}).get("mode")
+        params = route.get("litellm_params") or {}
+        if mode != spec.get("mode"):
+            errors.append(f"{name}: LiteLLM utility mode contradicts registry")
+        if params.get("model") != spec.get("upstream_model"):
+            errors.append(f"{name}: LiteLLM utility model contradicts registry")
+        if params.get("api_base") != spec.get("upstream_url"):
+            errors.append(f"{name}: LiteLLM utility endpoint contradicts registry")
+    for row in rows:
         item = catalog_by_id[row.catalog_id]
         registered = next((value for value in registry.values() if value.get("catalog_id") == row.catalog_id), None)
         provider = providers.get(row.provider or "") or {}
@@ -216,13 +235,17 @@ def main(argv: list[str] | None = None) -> int:
     errors = validate(sources)
     payload = {
         "rows": [asdict(row) for row in build_matrix(sources)],
+        "utility_routes": sources["registry"].get("utility_routes") or {},
         "compatibility_projections": compatibility_projections(sources),
         "errors": errors,
     }
     if args.as_json:
         print(json.dumps(payload, indent=2, sort_keys=True))
     else:
-        print(f"Model/provider contract matrix: {len(payload['rows'])} rows")
+        print(
+            f"Model/provider contract matrix: {len(payload['rows'])} model rows, "
+            f"{len(payload['utility_routes'])} utility routes"
+        )
         for error in errors:
             print(f"ERROR: {error}")
     return 1 if errors else 0

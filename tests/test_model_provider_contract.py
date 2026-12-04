@@ -53,6 +53,25 @@ class ModelProviderContractTests(unittest.TestCase):
         errors = contract.validate(mutated)
         self.assertTrue(any("LiteLLM mode 'embedding' != 'chat'" in error for error in errors))
 
+    def test_call_route_requires_dedicated_upstream(self) -> None:
+        sources = contract.load_sources(ROOT)
+        routes = sources["litellm"]["model_list"]
+        call = next(route for route in routes if route["model_name"] == "ai-station-call-asr")
+        call["litellm_params"]["model"] = "openai/whisper-1"
+        self.assertIn(
+            "ai-station-call-asr: LiteLLM utility model contradicts registry",
+            contract.validate(sources),
+        )
+
+    def test_missing_and_undeclared_utility_routes_are_rejected(self) -> None:
+        sources = contract.load_sources(ROOT)
+        routes = sources["litellm"]["model_list"]
+        speech = next(route for route in routes if route["model_name"] == "ai-station-speech")
+        speech["model_name"] = "unregistered-utility"
+        errors = contract.validate(sources)
+        self.assertIn("ai-station-speech: missing LiteLLM utility route", errors)
+        self.assertIn("LiteLLM: undeclared public route unregistered-utility", errors)
+
     def test_root_fixture_loads_without_secret_diagnostics(self) -> None:
         helper = ROOT / "scripts" / "lib" / "ai-common.sh"
         with tempfile.TemporaryDirectory() as tmp:

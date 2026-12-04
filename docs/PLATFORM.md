@@ -206,12 +206,17 @@ client = OpenAI(
 | File | Purpose |
 |---|---|
 | `config/providers.yaml` | Provider lifecycle, admission budgets, Compose overlays |
-| `config/registry/models.yaml` | Canonical aliases, profiles, files |
+| `config/registry/models.yaml` | Canonical aliases, profiles, files, and public audio utility routes |
 | `config/registry/projects.example.yaml` | Empty registry template for new installations |
 | `config/registry/projects.yaml` | Local project inventory, initialized once by the installer and excluded from Git |
 | `config/model-catalog.json` | Host gateway selectable models |
 | `config/model-manifest.json` | Provisioning checksums |
 | `config/gateway/litellm.yaml` | LiteLLM routes |
+
+`make check` compares the public LiteLLM model list against the model and
+utility registries. `ai-station-asr` is the general transcription route,
+`ai-station-call-asr` selects the call transcription pipeline, and
+`ai-station-speech` routes to the local Piper provider.
 
 Admission dry-run:
 

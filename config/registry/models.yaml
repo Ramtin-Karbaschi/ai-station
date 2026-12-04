@@ -14,6 +14,19 @@ runtime_policy:
   - llm-gateway
   optional_profiles:
   - reranker
+utility_routes:
+  ai-station-asr:
+    mode: audio_transcription
+    upstream_model: openai/whisper-1
+    upstream_url: http://host.docker.internal:8888/v1
+  ai-station-call-asr:
+    mode: audio_transcription
+    upstream_model: openai/whisper-call-1
+    upstream_url: http://host.docker.internal:8888/v1
+  ai-station-speech:
+    mode: audio_speech
+    upstream_model: openai/piper
+    upstream_url: http://station-voice:8095/v1
 models:
   local-general:
     alias: local-general
