@@ -9,21 +9,27 @@ COMPOSE_JSON="$TEMP_DIR/locked-compose.json"
 trap 'rm -rf -- "$TEMP_DIR"' EXIT
 
 require_local="${AI_STATION_IMAGE_LOCK_REQUIRE_LOCAL:-0}"
+offline_config=0
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --require-local)
             require_local=1
             shift
             ;;
+        --offline-config)
+            offline_config=1
+            shift
+            ;;
         -h|--help)
             cat <<'EOF'
-Usage: ./scripts/verify-image-lock.sh [--require-local]
+Usage: ./scripts/verify-image-lock.sh [--require-local | --offline-config]
 
 Confirms Compose resolves every registry service to the digest in
 config/image-lock.json. --require-local (or
 AI_STATION_IMAGE_LOCK_REQUIRE_LOCAL=1) also fails when those images are
 not present on this Docker engine. CI and make check stay pin-only;
-install/verify after pull use --require-local.
+install/verify after pull use --require-local. --offline-config validates
+the tracked Compose fixtures and needs neither .env nor .env.models.
 EOF
             exit 0
             ;;
@@ -36,6 +42,18 @@ done
 export AI_STATION_IMAGE_LOCK_REQUIRE_LOCAL="$require_local"
 
 cd "$ROOT"
+env_file=.env
+compose=(docker compose --profile '*')
+compose_flags=()
+if (( offline_config )); then
+    if [[ "$require_local" == 1 ]]; then
+        echo "ERROR: --offline-config cannot be combined with --require-local." >&2
+        exit 2
+    fi
+    env_file=.env.example
+    compose=(env -u COMPOSE_FILE -u COMPOSE_PROJECT_NAME docker compose --env-file "$env_file" --profile '*')
+    compose_flags=(--no-env-resolution)
+fi
 
 echo "============================================================"
 echo " AI Station - Docker image lock verification"
@@ -53,15 +71,15 @@ fi
 
 if ! grep -Eq \
     '^COMPOSE_FILE=compose\.yml:compose\.models\.yml:compose\.comfyui\.experimental\.yaml:compose\.hardening\.yaml:compose\.local-builds\.yaml:compose\.images\.lock\.yaml$' \
-    .env; then
-    echo "FAIL: .env does not activate the image lock."
+    "$env_file"; then
+    echo "FAIL: $env_file does not activate the image lock."
     exit 1
 fi
 
 # Enable all profiles so profile-gated model services are also verified
 # against the image lock.
-docker compose --profile '*' config --quiet
-docker compose --profile '*' config --no-path-resolution --format json > "$COMPOSE_JSON"
+"${compose[@]}" config "${compose_flags[@]}" --quiet
+"${compose[@]}" config "${compose_flags[@]}" --no-path-resolution --format json > "$COMPOSE_JSON"
 
 python3 - \
     "$ROOT" \

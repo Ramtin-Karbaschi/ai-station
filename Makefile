@@ -76,9 +76,9 @@ test:
 check:
 	./scripts/test.sh
 	"$$(./scripts/test.sh --print-python)" scripts/lib/model_provider_contract.py
-	./scripts/compose-ai-station.sh --offline-config config --quiet
+	./scripts/compose-ai-station.sh --offline-config config --no-env-resolution --quiet
 	./scripts/verify-model-manifest.sh
-	./scripts/verify-image-lock.sh
+	./scripts/verify-image-lock.sh --offline-config
 	./scripts/verify-build-lock.sh
 	./scripts/docs-audit.sh
 
