@@ -81,6 +81,12 @@ set `AI_STATION_CLONE_DIR` to a clean Git clone owned by the current user with
 the expected `origin` URL. Branches update by fast-forward and tags are checked
 out detached. Symlinks and existing non-repository paths are refused.
 
+Verify the archive against the adjacent `SHA256SUMS` before extracting it.
+New packs include `RELEASE.json` with the source commit, release ref, and
+SHA-256 hashes of the packaged inputs. Maintainers can reproduce the pack
+with `./scripts/build-install-pack.sh /path/to/output vYYYY.MM.DD` from the
+unchanged release checkout. This manifest covers the install pack contents.
+
 Open UI: http://127.0.0.1:3000
 
 ## Linux (Ubuntu-class)
