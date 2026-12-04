@@ -19,7 +19,7 @@ python3 -m venv .venvs/gateway
 
 ## Development loop
 
-1. Read the relevant implementation and tests before editing.
+1. Read the smallest relevant code and its tests before editing.
 2. Run a focused test, replacing `test_example` with the relevant module:
 
    ~~~bash

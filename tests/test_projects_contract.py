@@ -57,11 +57,12 @@ class ProjectKeyLimitTests(unittest.TestCase):
 
     def test_cli_defaults_are_unlimited(self) -> None:
         text = CLI.read_text(encoding="utf-8")
+        projects = (ROOT / "scripts/lib/ai-projects.sh").read_text(encoding="utf-8")
         self.assertNotIn("local tpm=100000", text)
         self.assertNotIn("local rpm=60", text)
-        self.assertIn("cmd_projects_unlimit", text)
-        self.assertIn("TPM/RPM are off by default", text)
-        self.assertIn("scripts/lib/litellm_keys.py", text)
+        self.assertIn("cmd_projects_unlimit", projects)
+        self.assertIn("TPM/RPM are off by default", projects)
+        self.assertIn("scripts/lib/litellm_keys.py", projects)
 
 
 if __name__ == "__main__":

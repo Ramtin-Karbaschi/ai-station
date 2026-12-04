@@ -236,9 +236,10 @@ class OpenCodeClientContractTests(unittest.TestCase):
 
     def test_cli_can_update_project_allowlists_in_place(self) -> None:
         cli = (ROOT / "scripts/ai").read_text(encoding="utf-8")
-        self.assertIn("cmd_projects_update()", cli)
+        projects = (ROOT / "scripts/lib/ai-projects.sh").read_text(encoding="utf-8")
+        self.assertIn("cmd_projects_update()", projects)
         self.assertIn("ai projects list|create|update|revoke|show", cli)
-        self.assertIn("/key/update", cli)
+        self.assertIn("/key/update", projects)
 
     def test_opencode_manager_context_matches_template(self) -> None:
         manager = (ROOT / "scripts/opencode_config.py").read_text(encoding="utf-8")
