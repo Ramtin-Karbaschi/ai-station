@@ -79,9 +79,139 @@ class ModelProviderContractTests(unittest.TestCase):
             env = os.environ.copy()
             env["PATH"] = f"{fake_bin}:{env['PATH']}"
             env["AI_STATION_ROOT"] = str(fixture)
+            data = fixture / "data"
+            (data / "runtime").mkdir(parents=True)
+            env["AI_STATION_DATA"] = str(data)
             result = subprocess.run([str(fixture / "scripts/compose-ai-station.sh"), "config", "--quiet"], cwd=fixture, text=True, capture_output=True, env=env, check=True)
             self.assertIn("compose --project-name ai-station", result.stdout)
             self.assertNotIn("fixture-secret", result.stdout + result.stderr)
+
+    def test_wrapper_does_not_skip_an_invalid_runtime_operator_override(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            fixture = Path(tmp)
+            scripts = fixture / "scripts"
+            scripts.mkdir()
+            wrapper = scripts / "compose-ai-station.sh"
+            shutil.copy2(ROOT / "scripts/compose-ai-station.sh", wrapper)
+            (fixture / ".env").write_text("COMPOSE_FILE=compose.fixture.yml\n", encoding="utf-8")
+            data = fixture / "data"
+            runtime = data / "runtime"
+            runtime.mkdir(parents=True)
+            override = runtime / "compose-operator.env"
+            override.mkdir()
+            fake_bin = fixture / "bin"
+            fake_bin.mkdir()
+            fake_docker = fake_bin / "docker"
+            fake_docker.write_text("#!/usr/bin/env bash\necho docker-called\n", encoding="utf-8")
+            fake_docker.chmod(0o755)
+            env = os.environ.copy()
+            env["PATH"] = f"{fake_bin}:{env['PATH']}"
+            env["AI_STATION_DATA"] = str(data)
+
+            result = subprocess.run(
+                [str(wrapper), "up", "-d"],
+                cwd=fixture,
+                text=True,
+                capture_output=True,
+                env=env,
+            )
+
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("operator override exists", result.stderr)
+            self.assertIn("was not skipped", result.stderr)
+            self.assertNotIn("docker-called", result.stdout)
+
+    @unittest.skipIf(os.geteuid() == 0, "root can read mode-000 files")
+    def test_wrapper_reports_unreadable_runtime_operator_override(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            fixture = Path(tmp)
+            scripts = fixture / "scripts"
+            scripts.mkdir()
+            wrapper = scripts / "compose-ai-station.sh"
+            shutil.copy2(ROOT / "scripts/compose-ai-station.sh", wrapper)
+            (fixture / ".env").write_text("COMPOSE_FILE=compose.fixture.yml\n", encoding="utf-8")
+            data = fixture / "data"
+            runtime = data / "runtime"
+            runtime.mkdir(parents=True)
+            override = runtime / "compose-operator.env"
+            override.write_text("AI_STATION_COMFYUI_OUTPUT=/srv/ai-station/runtime/comfyui/output\n", encoding="utf-8")
+            override.chmod(0)
+            fake_bin = fixture / "bin"
+            fake_bin.mkdir()
+            fake_docker = fake_bin / "docker"
+            fake_docker.write_text("#!/usr/bin/env bash\necho docker-called\n", encoding="utf-8")
+            fake_docker.chmod(0o755)
+            env = os.environ.copy()
+            env["PATH"] = f"{fake_bin}:{env['PATH']}"
+            env["AI_STATION_DATA"] = str(data)
+
+            result = subprocess.run(
+                [str(wrapper), "config", "--quiet"],
+                cwd=fixture,
+                text=True,
+                capture_output=True,
+                env=env,
+            )
+
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("operator override exists", result.stderr)
+            self.assertIn("approved group policy", result.stderr)
+            self.assertNotIn("AI_STATION_COMFYUI_OUTPUT", result.stdout + result.stderr)
+            self.assertNotIn("docker-called", result.stdout)
+
+    def test_offline_config_uses_fixture_env_and_only_bypasses_runtime_override(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            fixture = Path(tmp)
+            scripts = fixture / "scripts"
+            scripts.mkdir()
+            wrapper = scripts / "compose-ai-station.sh"
+            shutil.copy2(ROOT / "scripts/compose-ai-station.sh", wrapper)
+            (fixture / ".env").write_text("COMPOSE_FILE=runtime.yml\n", encoding="utf-8")
+            (fixture / ".env.example").write_text(
+                "COMPOSE_FILE=fixture.yml\nCOMPOSE_PROJECT_NAME=fixture-project\n",
+                encoding="utf-8",
+            )
+            data = fixture / "data"
+            runtime = data / "runtime"
+            runtime.mkdir(parents=True)
+            (runtime / "compose-operator.env").mkdir()
+            fake_bin = fixture / "bin"
+            fake_bin.mkdir()
+            fake_docker = fake_bin / "docker"
+            fake_docker.write_text(
+                "#!/usr/bin/env bash\nprintf 'COMPOSE_FILE=%s\\n' \"${COMPOSE_FILE:-}\"\nprintf '%s\\n' \"$*\"\n",
+                encoding="utf-8",
+            )
+            fake_docker.chmod(0o755)
+            env = os.environ.copy()
+            env["PATH"] = f"{fake_bin}:{env['PATH']}"
+            env["AI_STATION_DATA"] = str(data)
+            env["COMPOSE_FILE"] = "inherited.yml"
+            env["COMPOSE_PROJECT_NAME"] = "inherited-project"
+
+            result = subprocess.run(
+                [str(wrapper), "--offline-config", "config", "--quiet"],
+                cwd=fixture,
+                text=True,
+                capture_output=True,
+                env=env,
+                check=True,
+            )
+            self.assertIn("--project-name fixture-project", result.stdout)
+            self.assertIn("--env-file .env.example", result.stdout)
+            self.assertIn("COMPOSE_FILE=fixture.yml", result.stdout)
+            self.assertNotIn("runtime.yml", result.stdout)
+            self.assertNotIn("compose-operator.env", result.stdout)
+
+            runtime_result = subprocess.run(
+                [str(wrapper), "--offline-config", "up", "-d"],
+                cwd=fixture,
+                text=True,
+                capture_output=True,
+                env=env,
+            )
+            self.assertNotEqual(runtime_result.returncode, 0)
+            self.assertIn("only valid for the Compose config command", runtime_result.stderr)
 
 
 if __name__ == "__main__":
