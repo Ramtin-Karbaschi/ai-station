@@ -1,14 +1,14 @@
 # AI Station Threat Model
 
 Date: 2026-07-23
-Updated: 2026-08-22, 2026-08-23
+Updated: 2026-12-05
 Status: implemented controls plus residual risks. Review after any new public
 surface, runtime engine, model capability, or agent tool adoption.
 
 Scope: single-user local workstation (Windows 11 + WSL2). Project-managed
 services remain loopback-only.
-Localhost binding is a mitigation, not a security boundary: any process on the
-host, and the Windows side of the WSL NAT, can reach loopback services.
+Loopback binding limits network exposure and assumes trusted processes on
+the workstation, including the Windows side of WSL.
 
 ## Trust zones
 
@@ -17,6 +17,7 @@ host, and the Windows side of the WSL NAT, can reach loopback services.
 | Z1 Browser/UI | Open WebUI session | authenticated user |
 | Z2 Containers | Compose services on `ai-station_default` / `ai-platform` | semi-trusted (pinned images, but upstream code) |
 | Z3 Host services | gateway, UI gateway (systemd, run as root) | trusted code, elevated privilege |
+| Local tool callers | OpenCode and other configured workstation clients | trusted local callers, subject to client-side tool permissions |
 | Z4 Data | `/srv/ai-station`, Docker volumes, secrets | protected |
 | Z5 Internet | search upstreams and model/image registries | untrusted/external |
 
@@ -66,15 +67,15 @@ keep the previous lock file in Git history for rollback.
 
 ### T5 SSRF through search and document tools
 
-Path: the UI gateway fetches URLs found in chat payloads
-(`fetch_url_bytes`) and SearXNG performs outbound queries. A crafted
-message can point fetches at internal services (Postgres admin surfaces,
-metadata endpoints, other loopback ports).
-Controls: UI-gateway fetches are restricted to the explicit Open WebUI origin;
-non-HTTP schemes and arbitrary RFC1918/loopback targets are denied. SearXNG is
-kept behind the local container/loopback boundary.
-Residual risk: an allowed upstream may redirect or return hostile content;
-retain bounded timeouts and treat fetched bytes as untrusted.
+The UI gateway restricts attachment fetches to the configured Open WebUI
+origin. The Tool Gateway uses a dedicated client for public fetches and
+asset imports. It checks every redirect, connects to a validated public
+address, and verifies HTTPS against the requested hostname. Its local
+SearXNG and configured Wikidata calls use a separate client.
+
+Treat fetched bytes as untrusted input. Keep byte limits, timeouts, and
+operator-approved client tool permissions in place. The Tool Gateway's
+loopback listener assumes trusted workstation callers.
 
 ### T6 Exposed inference endpoints
 

@@ -12,8 +12,9 @@ LiteLLM at `http://127.0.0.1:4000/v1`.
 
 The service provides local SearXNG search, bounded text fetch, Wikidata entity
 resolution, and content-addressed asset import. Public fetches reject private,
-loopback, link-local, reserved, and credential-bearing destinations and
-revalidate every redirect.
+loopback, link-local, reserved, and credential-bearing destinations. The
+outbound client validates each redirect and verifies HTTPS against the
+requested hostname.
 
 Imported assets include source URL, source page, SHA-256, retrieval time,
 license state, target, and role in a JSON sidecar beside the content-addressed
