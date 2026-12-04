@@ -47,7 +47,10 @@ check_post_route_not_404() {
 }
 
 active_profile="$(ai_active_heavy_profile || true)"
-chat_max_tokens=128
+# Keep enough bounded output budget for reasoning-enabled templates to emit
+# visible text after their private reasoning channel.
+chat_max_tokens=512
+chat_reasoning_effort=low
 runtime_mode=""
 runtime_health_json="$(curl -fsS --max-time 5 http://127.0.0.1:8888/health 2>/dev/null || true)"
 if [[ -n "$runtime_health_json" ]]; then
@@ -72,7 +75,6 @@ case "$active_profile" in
   coder|ornith) chat_model="Ornith-1.5-35B-Q4_K_M" ;;
   reasoning)
     chat_model="Qwen3.8-27B-Reasoning-UD-Q4_K_M"
-    chat_max_tokens=512
     ;;
   vision) chat_model="Qwen3.8-27B-Vision-UD-Q4_K_M" ;;
   qwen38) chat_model="Qwen3.8-27B-UD-Q4_K_M" ;;
@@ -84,6 +86,8 @@ case "$active_profile" in
   "")
     if [[ "$runtime_mode" == "cpu_fallback" ]]; then
       chat_model="Qwen3.8-27B-UD-Q4_K_M"
+      chat_max_tokens=128
+      chat_reasoning_effort=none
       echo "Detected active bounded CPU chat runtime via host /health."
     else
       echo "FAIL: no active GPU or CPU chat runtime; verify will not launch one"
@@ -171,7 +175,8 @@ if [[ -n "${chat_model:-}" && "$runtime_ready" == 1 ]]; then
   master_key="$(ai_master_key)"
   if ! ai_chat_generation_canary \
     "http://127.0.0.1:4000/v1/chat/completions" \
-    "$chat_model" "$master_key" "LiteLLM public API" 2 45 true "$chat_max_tokens" false; then
+    "$chat_model" "$master_key" "LiteLLM public API" 2 45 true \
+    "$chat_max_tokens" false "$chat_reasoning_effort"; then
     fail=1
     PYTHONPATH="$ROOT" python3 "$ROOT/scripts/lib/hardware_detect.py" detect --json \
       | python3 -c 'import json,sys; report=json.load(sys.stdin); print("Current WSL GPU visibility: " + report["runtime_gpu"]["message"] + " (status=" + report["runtime_gpu"]["status"] + ").")' \

@@ -151,6 +151,13 @@ class ChatResilienceTests(unittest.TestCase):
         self.assertNotIn("/srv/ai-station/runtime/active-heavy-profile", verify)
         self.assertIn("chat_max_tokens=512", verify)
 
+    def test_verify_uses_bounded_reasoning_effort_for_visible_canary(self) -> None:
+        verify = (ROOT / "scripts/verify.sh").read_text(encoding="utf-8")
+        setup = verify.split('case "$active_profile" in', 1)[0]
+        self.assertIn("chat_max_tokens=512", setup)
+        self.assertIn("chat_reasoning_effort=low", setup)
+        self.assertIn('"$chat_max_tokens" false "$chat_reasoning_effort"', verify)
+
     def test_verify_profile_selection_prefers_live_container_over_stale_marker(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
