@@ -69,6 +69,26 @@ class SyntheticOCRQualityTests(unittest.TestCase):
         self.assertGreater(result["wer"], 0)
         self.assertTrue(result["promotion_allowed"])
 
+    def test_missing_ocr_page_blocks_promotion(self):
+        incomplete = json.loads(json.dumps(self.fixture["structured"]))
+        incomplete["pages"].pop()
+        result = evaluation.evaluate(incomplete, self.fixture["truth"])
+        self.assertEqual(result["missing_output_pages"], [2])
+        self.assertFalse(result["promotion_allowed"])
+
+    def test_duplicate_ocr_page_blocks_promotion(self):
+        duplicated = json.loads(json.dumps(self.fixture["structured"]))
+        duplicated["pages"].append(dict(duplicated["pages"][0]))
+        result = evaluation.evaluate(duplicated, self.fixture["truth"])
+        self.assertEqual(result["duplicate_output_pages"], [1])
+        self.assertFalse(result["promotion_allowed"])
+
+    def test_incomplete_ground_truth_blocks_promotion(self):
+        partial_truth = {"provenance": "synthetic", "pages": {"1": self.fixture["truth"]["pages"]["1"]}}
+        result = evaluation.evaluate(self.fixture["structured"], partial_truth)
+        self.assertEqual(result["missing_ground_truth_pages"], [2])
+        self.assertFalse(result["promotion_allowed"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
