@@ -57,8 +57,9 @@ import sys
 
 payload = {
     "model": sys.argv[1],
-    "messages": [{"role": "user", "content": "Reply with exactly OK. Do not include reasoning or explanation."}],
+    "messages": [{"role": "user", "content": "Reply with exactly the word OK."}],
     "max_tokens": int(sys.argv[2]),
+    "temperature": 0,
     "stream": False,
 }
 if sys.argv[3]:
