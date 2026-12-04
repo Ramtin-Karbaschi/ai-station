@@ -50,6 +50,21 @@ class WindowsManagerContractTests(unittest.TestCase):
         self.assertIn("& `$Canonical @args", installer)
         self.assertNotIn("function Show-Menu", installer)
 
+    def test_bootstrappers_preserve_existing_non_git_clone_targets(self) -> None:
+        linux = (ROOT / "install/linux/install-ai-station.sh").read_text(encoding="utf-8")
+        windows = (ROOT / "install/windows/Install-AIStation.ps1").read_text(encoding="utf-8")
+        for text in (linux, windows):
+            self.assertIn('if [[ -L "$CLONE_DIR" ]]', text)
+            self.assertIn('if [[ -L "$CLONE_DIR/.git" ]]', text)
+            self.assertIn('if [[ -e "$CLONE_DIR" ]]', text)
+            self.assertIn("clone target exists but is not a Git repository", text)
+            self.assertNotIn('rm -rf "$CLONE_DIR"', text)
+            self.assertIn('remote get-url origin', text)
+            self.assertIn('refs/heads/$BRANCH', text)
+            self.assertIn('refs/tags/$BRANCH', text)
+        self.assertIn('BRANCH="${AI_STATION_BRANCH:-main}"', windows)
+        self.assertIn('git clone --branch "$BRANCH" -- "$REPO_URL" "$CLONE_DIR"', windows)
+
     def test_cmd_files_honor_wsl_distro_override(self) -> None:
         for path in (
             ROOT / "AI Station/AI Station.cmd",

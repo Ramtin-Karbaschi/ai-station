@@ -73,6 +73,14 @@ What the script does:
 4. installs thin Desktop launchers under `Desktop\AI Station\` that always
    call `/opt/ai-station` (they do not keep a second Manager.ps1 copy).
 
+Set `AI_STATION_BRANCH` before running either bootstrapper to select a
+branch or release tag. The GitHub install pack defaults to the tag in
+`RELEASE_REF`. The scripts downloaded directly from the repository default
+to `main`. Each run uses a fresh temporary clone by default. To reuse a clone,
+set `AI_STATION_CLONE_DIR` to a clean Git clone owned by the current user with
+the expected `origin` URL. Branches update by fast-forward and tags are checked
+out detached. Symlinks and existing non-repository paths are refused.
+
 Open UI: http://127.0.0.1:3000
 
 ## Linux (Ubuntu-class)
