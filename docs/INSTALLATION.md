@@ -151,6 +151,12 @@ Warnings: 0
 INSTALLATION PREFLIGHT PASSED
 ~~~
 
+If preflight reports an error, stop and resolve it before preparing or
+starting services. Use [Troubleshooting](TROUBLESHOOTING.md) for common host
+and startup failures. The preflight validates this checkout and host setup;
+it does not prove that every optional model or service will pass live
+acceptance. See [Support and verification scope](SUPPORT.md).
+
 ## What the installer does
 
 1. validates the host;

@@ -6,6 +6,7 @@ Use this page to find the public technical and operational documentation.
 
 | Need | Canonical document |
 |---|---|
+| Check the supported boundary and verification scope | [SUPPORT.md](SUPPORT.md) |
 | Understand component boundaries and request flows | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Integrate an application with LiteLLM | [PLATFORM.md](PLATFORM.md) |
 | Install or upgrade | [INSTALLATION.md](INSTALLATION.md) |
@@ -19,6 +20,7 @@ Use this page to find the public technical and operational documentation.
 | Automate workflows | [N8N.md](clients/N8N.md) |
 | Diagnose a failure | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) |
 | Find the correct script | [SCRIPTS.md](SCRIPTS.md) |
+| Contribute code or documentation | [../CONTRIBUTING.md](../CONTRIBUTING.md) |
 | See the verified release snapshot | [AI_STATION_CURRENT_STATE.md](ops/AI_STATION_CURRENT_STATE.md) |
 | Review security boundaries | [THREAT_MODEL.md](security/THREAT_MODEL.md) |
 
@@ -32,6 +34,7 @@ Use this page to find the public technical and operational documentation.
   model add/remove procedures. Machine definitions stay in manifests,
   catalogs, provider files, and LiteLLM configuration.
 - `ops/AI_STATION_CURRENT_STATE.md` records a verified runtime snapshot.
+- `SUPPORT.md` defines support boundaries and what each verification gate proves.
 - ADRs record durable technical decisions and trade-offs.
 - `benchmarks/` contains reproducible test harnesses and public evidence.
 - `CHANGELOG.md` records user-visible changes.

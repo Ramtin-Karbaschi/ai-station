@@ -18,6 +18,22 @@ Open WebUI :3000 ──> UI Gateway :8890 ──> Host Gateway :8888 ──> act
 
 ```
 
+## Application API contract
+
+Applications and developer clients use LiteLLM only:
+
+- From the host: `http://127.0.0.1:4000/v1`.
+- From a Compose service attached to `ai-platform`:
+  `http://llm-gateway:4000/v1`.
+
+Create a separate virtual key for each application and allow only the model
+names that application needs. Never configure a client to call the host
+gateway (`:8888`) or a llama.cpp model port (`:8082` and above); those are
+internal routing and runtime endpoints, not the application API.
+
+See [Support and verification scope](SUPPORT.md) for what the published
+acceptance claims cover.
+
 ## Always-on services
 
 | Service | Role |

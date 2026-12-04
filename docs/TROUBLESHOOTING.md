@@ -1,17 +1,27 @@
 # Troubleshooting
 
-## First diagnostic commands
+## First checks and recovery boundary
 
 ~~~bash
 cd /opt/ai-station
-
-docker compose config --quiet
+ai status
+ai verify
+ai logs gateway
 docker compose ps
-./scripts/status.sh
-./scripts/verify.sh
 nvidia-smi
 docker system df
 ~~~
+
+Start with status and verification, then inspect logs for the affected
+service. Redact keys, tokens, document text, and personal data before sharing
+diagnostics. For a configuration change, check the effective Compose config
+with `make config` before restarting services.
+
+If the failure involves stored data or a damaged installation, stop before
+removing volumes or model files. Use the documented backup and restore checks
+in [Disaster Recovery](ops/DISASTER_RECOVERY.md); do not use broad Docker
+volume or image cleanup as a recovery step. See [Support and verification
+scope](SUPPORT.md) to distinguish offline checks from live acceptance.
 
 ## Open WebUI is unavailable
 
