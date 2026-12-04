@@ -256,18 +256,7 @@ windows_code="/mnt/c/Program Files/Microsoft VS Code/bin/code"
 if [[ -r "$windows_code" ]]; then
   install -d -m 0755 "$TOOLCHAIN_ROOT/bin"
   bridge="$TOOLCHAIN_ROOT/bin/code"
-  vscode_folder="$(sed -n 's/^VERSIONFOLDER="\([^"]*\)"/\1/p' "$windows_code" | head -n 1)"
-  if [[ -z "$vscode_folder" ]]; then
-    echo "ERROR: could not determine the VS Code CLI folder" >&2
-    exit 1
-  fi
-  printf '%s\n' \
-    '#!/usr/bin/env sh' \
-    'export ELECTRON_RUN_AS_NODE=1' \
-    'export WSLENV="ELECTRON_RUN_AS_NODE/w${WSLENV:+:$WSLENV}"' \
-    "exec /init '/mnt/c/Program Files/Microsoft VS Code/Code.exe' '/mnt/c/Program Files/Microsoft VS Code/Code.exe' 'C:/Program Files/Microsoft VS Code/$vscode_folder/resources/app/out/cli.js' \"\$@\"" \
-    >"$bridge"
-  chmod 0755 "$bridge"
+  install -m 0755 "$ROOT/scripts/lib/vscode-bridge.sh" "$bridge"
   ln -sfn "$bridge" /usr/local/bin/code
   /usr/local/bin/code --install-extension "$VSCODE_EXTENSION" --force
 fi
