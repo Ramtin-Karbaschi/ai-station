@@ -30,7 +30,12 @@ from apps.tool_gateway.app.contracts import (
     SearchResult,
 )
 from apps.tool_gateway.app.extract import extract_readable_html
-from apps.tool_gateway.app.security import UnsafeUrlError, validate_external_url
+from apps.tool_gateway.app.security import (
+    DestinationResolutionTimeout,
+    PublicDestinationTransport,
+    UnsafeUrlError,
+    validate_url_syntax,
+)
 
 VERSION = "0.1.0"
 SEARXNG_URL = os.getenv("AI_STATION_SEARXNG_URL", "http://127.0.0.1:8889").rstrip("/")
@@ -54,7 +59,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         headers={"User-Agent": USER_AGENT, "Accept": "application/json,text/html,image/*;q=0.8"},
         follow_redirects=False,
     )
+    app.state.external_http = httpx.AsyncClient(
+        timeout=httpx.Timeout(20, connect=8),
+        headers={"User-Agent": USER_AGENT, "Accept": "application/json,text/html,image/*;q=0.8"},
+        follow_redirects=False,
+        trust_env=False,
+        transport=PublicDestinationTransport(),
+    )
     yield
+    await app.state.external_http.aclose()
     await app.state.http.aclose()
 
 
@@ -63,6 +76,10 @@ app = FastAPI(title="AI Station Tool Gateway", version=VERSION, lifespan=lifespa
 
 def _client(request: Request) -> httpx.AsyncClient:
     return request.app.state.http
+
+
+def _external_client(request: Request) -> httpx.AsyncClient:
+    return request.app.state.external_http
 
 
 def _plain(value: object, limit: int = 2_000) -> str:
@@ -93,33 +110,37 @@ async def _external_get(
     current = url
     for _ in range(6):
         try:
-            await validate_external_url(current)
+            validate_url_syntax(current)
+            async with client.stream("GET", current, headers={"Accept": accept}) as response:
+                if response.status_code in REDIRECT_CODES:
+                    location = response.headers.get("location")
+                    if not location:
+                        raise HTTPException(status_code=502, detail="redirect has no location")
+                    current = urljoin(str(response.url), location)
+                    continue
+                try:
+                    response.raise_for_status()
+                except httpx.HTTPStatusError as exc:
+                    raise HTTPException(status_code=502, detail=f"upstream HTTP {response.status_code}") from exc
+                chunks: list[bytes] = []
+                size = 0
+                truncated = False
+                async for chunk in response.aiter_bytes():
+                    size += len(chunk)
+                    if size > max_bytes:
+                        remaining = max_bytes - (size - len(chunk))
+                        if remaining > 0:
+                            chunks.append(chunk[:remaining])
+                        truncated = True
+                        break
+                    chunks.append(chunk)
+                return response, b"".join(chunks), truncated
         except UnsafeUrlError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        async with client.stream("GET", current, headers={"Accept": accept}) as response:
-            if response.status_code in REDIRECT_CODES:
-                location = response.headers.get("location")
-                if not location:
-                    raise HTTPException(status_code=502, detail="redirect has no location")
-                current = urljoin(str(response.url), location)
-                continue
-            try:
-                response.raise_for_status()
-            except httpx.HTTPStatusError as exc:
-                raise HTTPException(status_code=502, detail=f"upstream HTTP {response.status_code}") from exc
-            chunks: list[bytes] = []
-            size = 0
-            truncated = False
-            async for chunk in response.aiter_bytes():
-                size += len(chunk)
-                if size > max_bytes:
-                    remaining = max_bytes - (size - len(chunk))
-                    if remaining > 0:
-                        chunks.append(chunk[:remaining])
-                    truncated = True
-                    break
-                chunks.append(chunk)
-            return response, b"".join(chunks), truncated
+        except DestinationResolutionTimeout as exc:
+            raise HTTPException(status_code=502, detail="upstream hostname resolution timed out") from exc
+        except httpx.HTTPError as exc:
+            raise HTTPException(status_code=502, detail="upstream request failed") from exc
     raise HTTPException(status_code=400, detail="too many redirects")
 
 
@@ -200,7 +221,7 @@ async def search(payload: SearchRequest, request: Request) -> SearchResponse:
 @app.post("/v1/fetch", response_model=FetchResponse)
 async def fetch(payload: FetchRequest, request: Request) -> FetchResponse:
     response, raw, truncated = await _external_get(
-        _client(request), str(payload.url), max_bytes=payload.max_bytes, accept="text/html,text/plain"
+        _external_client(request), str(payload.url), max_bytes=payload.max_bytes, accept="text/html,text/plain"
     )
     media_type = response.headers.get("content-type", "application/octet-stream").split(";", 1)[0].lower()
     if media_type not in {"text/html", "text/plain", "application/xhtml+xml"}:
@@ -292,7 +313,7 @@ async def resolve_entity(payload: EntityResolveRequest, request: Request) -> Ent
 @app.post("/v1/assets/import", response_model=ImportedAsset)
 async def import_asset(payload: AssetImportRequest, request: Request) -> ImportedAsset:
     response, raw, truncated = await _external_get(
-        _client(request), str(payload.url), max_bytes=payload.max_bytes, accept="image/*,application/pdf"
+        _external_client(request), str(payload.url), max_bytes=payload.max_bytes, accept="image/*,application/pdf"
     )
     if truncated:
         raise HTTPException(status_code=413, detail="asset exceeds the configured byte limit")
