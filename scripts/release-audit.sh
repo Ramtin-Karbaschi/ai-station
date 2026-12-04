@@ -79,6 +79,9 @@ PRIVATE_RELEASE_PATHS=(
     "docs/DEVELOPMENT_PLAN.md"
     "docs/research/AI_STATION_DEVELOPMENT_PLAN.md"
     "docs/DECISIONS.md"
+    "docs/research/"
+    "docs/superpowers/"
+    "config/registry/projects.yaml"
 )
 
 for PRIVATE_PATH in "${PRIVATE_RELEASE_PATHS[@]}"; do
@@ -167,14 +170,8 @@ for FILE in "${RELEASE_FILES[@]}"; do
         fi
 
         if ! is_path_allowlisted "$FILE"; then
-            PATH_MATCHES="$(
-                grep -nF "$INSTALL_ROOT_NEEDLE" \
-                    "$FILE" 2>/dev/null || true
-            )"
-
-            if [[ -n "$PATH_MATCHES" ]]; then
+            if grep -qF "$INSTALL_ROOT_NEEDLE" "$FILE" 2>/dev/null; then
                 warn "Unexpected canonical install path found: $FILE"
-                printf '%s\n' "$PATH_MATCHES"
             fi
         fi
     fi

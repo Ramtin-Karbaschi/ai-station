@@ -43,6 +43,9 @@ class QualityGateContractTests(unittest.TestCase):
             "docs/DEVELOPMENT_PLAN.md",
             "docs/research/AI_STATION_DEVELOPMENT_PLAN.md",
             "docs/DECISIONS.md",
+            "docs/research/",
+            "docs/superpowers/",
+            "config/registry/projects.yaml",
         )
         release_audit = (ROOT / "scripts/release-audit.sh").read_text(
             encoding="utf-8"
@@ -57,9 +60,28 @@ class QualityGateContractTests(unittest.TestCase):
                 )
                 self.assertEqual(result.returncode, 0, relative)
                 self.assertIn(f'"{relative}"', release_audit)
+                result = subprocess.run(
+                    ["git", "ls-files", "--error-unmatch", "--", relative],
+                    cwd=ROOT,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    check=False,
+                )
+                self.assertNotEqual(result.returncode, 0, relative)
 
         self.assertIn("git -c safe.directory=", release_audit)
         self.assertIn("ls-files --error-unmatch", release_audit)
+
+    def test_install_preserves_local_project_registration(self) -> None:
+        import yaml
+
+        installer = (ROOT / "scripts/install.sh").read_text(encoding="utf-8")
+        template = ROOT / "config/registry/projects.example.yaml"
+        registry = yaml.safe_load(template.read_text(encoding="utf-8"))
+        self.assertEqual(registry["projects"], [])
+        self.assertIn("--exclude='/config/registry/projects.yaml'", installer)
+        self.assertIn("--exclude='/projects/*.env'", installer)
+        self.assertIn('if [[ ! -e config/registry/projects.yaml ]]; then', installer)
 
     @unittest.skipIf(os.name == "nt", "requires POSIX shell utilities")
     def test_runner_resolves_unqualified_python_command_names(self) -> None:

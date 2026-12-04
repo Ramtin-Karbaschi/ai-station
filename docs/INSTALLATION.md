@@ -22,7 +22,10 @@ This is a canonical-path install, not an arbitrary-path layout:
 ~~~
 
 A clone may start in any temporary directory. The installer deploys into
-those two roots, preserves `.env`, and keeps model bytes out of Git.
+those two roots, preserves `.env`, the local project registry, and
+`projects/*.env`, and keeps model bytes out of Git. Operators upgrading an
+installation directly with Git should save their local registry before updating,
+then restore it at `config/registry/projects.yaml`.
 
 The station is **one Docker Compose project** named `ai-station`.
 Operator entry is `ai start` (or `make start`). That starts the

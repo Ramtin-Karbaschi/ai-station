@@ -5,9 +5,9 @@ and `make audit` passed with Errors 0 / Warnings 0 /
 `RELEASE AUDIT PASSED`. Open WebUI `:3000` healthy on `halfvec(4096)`.)
 
 This file is the concise release snapshot: what is supported now, which
-boundaries are authoritative, and which limitations are still real. Design
-history belongs in ADRs, experiments in `docs/research/`, and user-facing
-changes in `CHANGELOG.md`.
+boundaries are authoritative, and which limitations were observed. Design
+decisions are recorded in the ADRs. User-facing changes are listed in
+`CHANGELOG.md`.
 
 ## Non-negotiable boundaries
 
@@ -202,8 +202,8 @@ offline gates and parses every PowerShell entrypoint on Windows.
 `DOCKER_CONTEXT=default`, `make verify`, and `make audit` passed with
 `Errors: 0 / Warnings: 0 / RELEASE AUDIT PASSED` after the operator
 process gained groups `docker` and `aidev`. Heavy chat is Qwen3.8 on
-`:8082`. OpenCode/company-os LiteLLM keys can call the new public names
-(opencode completed `key-ok` via `:4000`).
+`:8082`. A project virtual key was verified with OpenCode through LiteLLM
+on port 4000.
 
 Still open on this workstation:
 
@@ -215,7 +215,6 @@ Still open on this workstation:
   exists because pgvector cannot HNSW-index 4096-d halfvec (max 4000).
   Retrieval is exact cosine. The 0.6B embedding GGUF was deleted after the
   cosine smoke hit the Station notebook fixture.
-  Record: `benchmarks/results/20260827/deleted-qwen3-embedding-0.6b.json`.
 - Live `:8091` is the official Qwen 4B Q6_K conversion. The 0.6B
   reranker GGUF was deleted after that conversion ranked
   loopback-binding above distractors.

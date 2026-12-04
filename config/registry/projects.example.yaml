@@ -1,0 +1,8 @@
+version: 1
+defaults:
+  base_url_host: http://127.0.0.1:4000/v1
+  base_url_docker: http://llm-gateway:4000/v1
+  docker_network: ai-platform
+  default_model: local-general
+  timeout_seconds: 120
+projects: []

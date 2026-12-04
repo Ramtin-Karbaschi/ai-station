@@ -169,5 +169,8 @@ compose-resolved-sensitive.yaml
 /docs/DEVELOPMENT_PLAN.md
 /docs/research/AI_STATION_DEVELOPMENT_PLAN.md
 /docs/DECISIONS.md
+/docs/superpowers/
+/docs/research/
+/config/registry/projects.yaml
 
 # END AI-STATION RELEASE EXCLUSIONS

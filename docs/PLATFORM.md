@@ -207,7 +207,8 @@ client = OpenAI(
 |---|---|
 | `config/providers.yaml` | Provider lifecycle, admission budgets, Compose overlays |
 | `config/registry/models.yaml` | Canonical aliases, profiles, files |
-| `config/registry/projects.yaml` | Project inventory (no secrets) |
+| `config/registry/projects.example.yaml` | Empty registry template for new installations |
+| `config/registry/projects.yaml` | Local project inventory, initialized once by the installer and excluded from Git |
 | `config/model-catalog.json` | Host gateway selectable models |
 | `config/model-manifest.json` | Provisioning checksums |
 | `config/gateway/litellm.yaml` | LiteLLM routes |

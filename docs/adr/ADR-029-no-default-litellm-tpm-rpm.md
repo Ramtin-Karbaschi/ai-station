@@ -7,7 +7,7 @@
 
 This station is a single-operator loopback workstation. Every LiteLLM
 virtual key is created by the operator for a local client (n8n,
-OpenCode, content studio, and other `projects/*.env` apps). LiteLLM
+OpenCode, and other `projects/*.env` apps). LiteLLM
 still applied SaaS-style defaults on `/key/generate`: **100000 tokens
 per minute** and **60 requests per minute**.
 
@@ -27,10 +27,8 @@ advertises a **262144** context window. Raising only the n8n key to
 
 ## Evidence
 
-- LiteLLM `/key/list?return_full_object=true` on 2026-08-29 showed
-  mixed caps: n8n 256000/60, content-studio and opencode 100000/60,
-  company-os 50000/10, editor-client 200000/30, demo-app 100000/120. Some
-  manually created keys already had `tpm_limit: null`.
+- LiteLLM `/key/list?return_full_object=true` returned mixed per-key
+  limits, including manually created keys with `tpm_limit: null`.
 - Official LiteLLM `/key/update` accepts `"tpm_limit": null,
   "rpm_limit": null` and returns those fields as `null`, which
   disables the limiter. The hashed `token` from `/key/list` is a valid

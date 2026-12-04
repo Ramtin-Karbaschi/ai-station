@@ -31,10 +31,8 @@ while keeping >= 1 GiB free-VRAM safety margin (the existing ADR-004
 policy default) and no observed tool-calling/coherence regression in a
 short smoke test.
 
-Research into the only realistic lever — llama.cpp's quantized KV
-cache (`--cache-type-k` / `--cache-type-v`) — is recorded in
-`docs/research/TECHNOLOGY_EVALUATION_MATRIX.md` (2026-08-19 addendum).
-Summary: the exact pinned image
+The evaluation measured llama.cpp's quantized KV cache
+(`--cache-type-k` / `--cache-type-v`). The exact pinned image
 (`ghcr.io/ggml-org/llama.cpp@sha256:13f61752307fc4b96c8607a1bc03f977a2a27a4372d194f2aead83d60b964289`,
 version b9859, revision `4fc4ec5541b243957ae5099edb67372f8f3b550e`,
 built 2026-07-02) supports `q8_0`/`q4_0`/etc. KV cache types (confirmed
@@ -236,9 +234,7 @@ To revert the applied `coder` change:
   `benchmarks/results/20260819/opencode-context/`: 6 files total, one
   per configuration tested (coder: baseline-8192-f16,
   quantkv-8192-q8_0, quantkv-12288-q8_0, quantkv-16384-q8_0; ornith:
-  baseline-8192-f16, quantkv-8192-q8_0). Research findings (flag
-  support, version, caveats, sources) are recorded in
-  `docs/research/TECHNOLOGY_EVALUATION_MATRIX.md`.
+  baseline-8192-f16, quantkv-8192-q8_0).
 - Application phase (2026-08-19, this update): `.env`, `.env.example`,
   `.env.models`, `.env.models.example`, `compose.models.yml`,
   `opencode.jsonc.template`, and

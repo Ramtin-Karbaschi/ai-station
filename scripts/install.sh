@@ -133,6 +133,7 @@ for REQUIRED_FILE in \
     config/model-manifest.json \
     scripts/model_provision.py \
     scripts/provision-models.sh \
+    config/registry/projects.example.yaml \
     scripts/verify-models.sh \
     scripts/verify-model-manifest.sh
 do
@@ -264,6 +265,8 @@ if [[ "$SOURCE_DIR" != "$INSTALL_ROOT" ]]; then
         --exclude='.git/' \
         --exclude='.env' \
         --exclude='.env.models' \
+        --exclude='/config/registry/projects.yaml' \
+        --exclude='/projects/*.env' \
         --exclude='_archive/' \
         --exclude='backups/' \
         --exclude='data/' \
@@ -284,6 +287,10 @@ if [[ ! -f .env ]]; then
 fi
 if [[ ! -f .env.models ]]; then
     install -m 0600 .env.models.example .env.models
+fi
+if [[ ! -e config/registry/projects.yaml ]]; then
+    install -m 0640 -o "${SUDO_UID:-0}" -g "$(stat -c '%g' config/registry)" \
+        config/registry/projects.example.yaml config/registry/projects.yaml
 fi
 
 python3 - ".env" "$EXPECTED_COMPOSE_FILE" <<'PY'

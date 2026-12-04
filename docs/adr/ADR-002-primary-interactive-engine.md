@@ -8,8 +8,7 @@
 
 The default interactive backend is llama.cpp (pinned CUDA container,
 build b9859). Candidates SGLang, vLLM, and TensorRT-LLM were researched
-for RTX 5090 Laptop (sm_120) under WSL2 2.7.10
-(see [TECHNOLOGY_EVALUATION_MATRIX.md](../research/TECHNOLOGY_EVALUATION_MATRIX.md)).
+for RTX 5090 Laptop (sm_120) under WSL2 2.7.10.
 
 ## Options considered
 

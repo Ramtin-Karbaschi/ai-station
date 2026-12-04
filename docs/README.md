@@ -33,8 +33,7 @@ Use this page to find the public technical and operational documentation.
   catalogs, provider files, and LiteLLM configuration.
 - `ops/AI_STATION_CURRENT_STATE.md` records a verified runtime snapshot.
 - ADRs record durable technical decisions and trade-offs.
-- `docs/research/` contains evidence and experiments; it is non-normative
-  unless an accepted ADR promotes a result.
+- `benchmarks/` contains reproducible test harnesses and public evidence.
 - `CHANGELOG.md` records user-visible changes.
 - `CONTRIBUTING.md` documents the branch workflow.
 
