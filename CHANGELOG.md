@@ -4,6 +4,25 @@ All notable project changes should be recorded in this file.
 
 ## Unreleased
 
+## 2026-12-04
+
+### Installation and project privacy
+
+- Refuse unsafe clone targets and support explicit branch or tag selection
+  in the Windows and Linux bootstrappers. Release install packs pin their
+  default source to the matching tag.
+- Keep project registrations and project environment files local and
+  preserve both when updating an existing installation.
+- Resolve the active Windows VS Code CLI from WSL after editor updates.
+
+### Inference and document checks
+
+- Reuse a ready CPU chat runtime when the bounded GPU fallback policy
+  selects it. Verify a real LiteLLM response before reporting readiness.
+- Keep model reasoning separate from visible responses. Voice calls
+  select the transcription language and discard recordings without speech.
+- Require complete page coverage and ground truth in the OCR evaluator.
+
 - **The WSL default user can commit the `aidev` worktree:** that user is
   in group `aidev`, `.git` is `core.sharedRepository=group` with setgid
   and a user ACL, and `ai opencode install` re-applies that sharing so

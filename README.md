@@ -18,7 +18,7 @@
 document understanding, search, and speech — without sending prompts to a
 cloud API.
 
-[Install in minutes](#quick-start) ·
+[Quick start](#quick-start) ·
 [Download install pack](#download--install) ·
 [See the architecture](#architecture) ·
 [Read the docs](#documentation) ·
@@ -305,7 +305,7 @@ security vulnerabilities through a public issue.
 | Windows 11 + WSL2 + NVIDIA | Supported |
 | Native Ubuntu + NVIDIA | Supported |
 | Native Windows without WSL2 | Not supported |
-| CPU-only default profile | Not supported |
+| CPU-only | Bounded chat fallback if an installed model and host resources qualify |
 | AMD GPU | Not validated |
 | Public internet exposure | Unsupported |
 | Multi-node | Out of scope |
