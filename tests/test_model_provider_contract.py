@@ -15,6 +15,31 @@ import model_provider_contract as contract
 
 
 class ModelProviderContractTests(unittest.TestCase):
+    def test_qwen4_profile_keeps_the_native_context_and_complete_pack(self) -> None:
+        sources = contract.load_sources(ROOT)
+        registry_model = sources["registry"]["models"]["local-qwen4"]
+        provider = sources["providers"]["providers"]["llama-cpp-qwen4"]
+        command = next(
+            document["services"]["llm-qwen4"]["command"]
+            for document in sources["compose"]
+            if "llm-qwen4" in document.get("services", {})
+        )
+        self.assertEqual(int(command[command.index("-c") + 1]), 1_048_576)
+        self.assertEqual(registry_model["context_size"], 1_048_576)
+        self.assertEqual(provider["default_context"], 1_048_576)
+        self.assertEqual(provider["max_context"], 1_048_576)
+        pack_files = {
+            entry["filename"]
+            for entry in sources["manifest"]["models"]
+            if "qwen4-candidate" in entry["profiles"]
+        }
+        self.assertEqual(pack_files, {
+            "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",
+            "Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf",
+            "Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf",
+            "mmproj-Qwen4-35B-A3B-Q8_0.gguf",
+        })
+
     def test_core_manifest_covers_default_start_routes_without_model_downloads(self) -> None:
         sources = contract.load_sources(ROOT)
         manifest = sources["manifest"]
