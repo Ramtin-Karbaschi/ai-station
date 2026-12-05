@@ -53,7 +53,8 @@ model_list:
     model: openai/Qwen4-35B-A3B-Q4_K_M
     api_base: http://host.docker.internal:8888/v1
     api_key: not-needed
-    timeout: 1800
+    timeout: 7200
+    stream_timeout: 7200
     max_tokens: 4096
   model_info:
     id: Qwen4-35B-A3B-Q4_K_M

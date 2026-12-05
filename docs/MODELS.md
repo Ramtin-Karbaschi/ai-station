@@ -289,6 +289,7 @@ Qwen's [native 1,048,576-token limit](https://huggingface.co/Qwen/Qwen4-35B-A3B)
 The 24 GiB CUDA configuration uses Q8 KV caches, up to 32 GPU layers,
 36 CPU expert layers, and a CPU vision projector. The first request after
 loading can take longer while the mapped embeddings are read from disk.
+LiteLLM allows up to two hours on this route for long prompt processing.
 
 To make an accepted candidate the startup preference for one installation,
 set `AI_STATION_DEFAULT_PROFILE=qwen4` in its local `.env`. To select the
