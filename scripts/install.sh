@@ -265,6 +265,7 @@ if [[ "$SOURCE_DIR" != "$INSTALL_ROOT" ]]; then
         --exclude='.env.models' \
         --exclude='/config/registry/projects.yaml' \
         --exclude='/projects/*.env' \
+        --exclude='/secrets/' \
         --exclude='_archive/' \
         --exclude='backups/' \
         --exclude='data/' \

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import secrets
 from pathlib import Path
 from urllib.parse import quote_plus
@@ -22,6 +23,10 @@ GENERATED_REQUIRED_SECRETS = frozenset(
 DATABASE_URL_KEYS = frozenset(
     {"LITELLM_DATABASE_URL", "OPENWEBUI_DATABASE_URL", "PGVECTOR_DB_URL"}
 )
+COMPOSE_SECRET_FILES = {
+    "postgres_password.txt": "POSTGRES_PASSWORD",
+    "webui_secret_key.txt": "WEBUI_SECRET_KEY",
+}
 
 
 def initialize_env(path: Path, compose_file: str) -> None:
@@ -86,6 +91,19 @@ def initialize_env(path: Path, compose_file: str) -> None:
         updated.append(f"{key}={database_urls[key]}")
 
     path.write_text("\n".join(updated).rstrip() + "\n", encoding="utf-8")
+
+    secret_dir = path.parent / "secrets"
+    secret_dir.mkdir(mode=0o700, exist_ok=True)
+    for filename, key in COMPOSE_SECRET_FILES.items():
+        secret_path = secret_dir / filename
+        try:
+            descriptor = os.open(secret_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError:
+            if not secret_path.is_file():
+                raise ValueError(f"Compose secret path is not a file: {filename}") from None
+            continue
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(effective_values[key] + "\n")
 
 
 def main() -> int:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import subprocess
+import stat
 import sys
 import tempfile
 import unittest
@@ -64,6 +65,13 @@ class InstallEnvInitializationTests(unittest.TestCase):
                 self.assertTrue(values[key])
             self.assertTrue(values["LITELLM_MASTER_KEY"].startswith("sk-"))
             self.assertTrue(values["LITELLM_SALT_KEY"].startswith("sk-"))
+            for filename, key in (
+                ("postgres_password.txt", "POSTGRES_PASSWORD"),
+                ("webui_secret_key.txt", "WEBUI_SECRET_KEY"),
+            ):
+                secret_path = env_path.parent / "secrets" / filename
+                self.assertEqual(secret_path.read_text(encoding="utf-8").strip(), values[key])
+                self.assertEqual(stat.S_IMODE(secret_path.stat().st_mode), 0o600)
             self.assertEqual(values["WEBUI_SECRET_KEY"], "existing-webui-secret")
             self.assertEqual(values["UI_PASSWORD"], "existing-ui-password")
             encoded = quote_plus(values["POSTGRES_PASSWORD"])
@@ -86,6 +94,10 @@ class InstallEnvInitializationTests(unittest.TestCase):
     def test_nonblank_database_urls_and_litellm_keys_are_preserved(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             env_path = Path(temp_dir) / ".env"
+            secret_dir = env_path.parent / "secrets"
+            secret_dir.mkdir()
+            existing_file = secret_dir / "postgres_password.txt"
+            existing_file.write_text("existing-mounted-file\n", encoding="utf-8")
             env_path.write_text(
                 "POSTGRES_USER=ai\nPOSTGRES_PASSWORD=chosen-password\n"
                 "POSTGRES_DB=ai_station\nLITELLM_MASTER_KEY=chosen-master\n"
@@ -109,6 +121,7 @@ class InstallEnvInitializationTests(unittest.TestCase):
                 text=True,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(existing_file.read_text(encoding="utf-8"), "existing-mounted-file\n")
             text = env_path.read_text(encoding="utf-8")
             for expected in (
                 "LITELLM_MASTER_KEY=chosen-master",
