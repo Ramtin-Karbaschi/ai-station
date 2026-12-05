@@ -51,3 +51,6 @@ python3 benchmarks/runners/run_document_golden.py \
 TTFT, prompt tokens/s, decode tokens/s, end-to-end latency, peak VRAM/RAM
 when measurable, failure rate, malformed JSON rate, tool-call validity
 when tools are exercised.
+
+The [synthetic Persian scan](PERSIAN_SCAN.md) separately measures OCR,
+retrieval, answer accuracy, and page citations.
