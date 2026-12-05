@@ -133,7 +133,9 @@ for REQUIRED_FILE in \
     scripts/lib/initialize_install_env.py \
     apps/gateway/requirements.txt \
     config/model-manifest.json \
+    config/openwebui-whisper-cache-lock.json \
     scripts/model_provision.py \
+    scripts/provision_openwebui_whisper_cache.py \
     scripts/provision-models.sh \
     config/registry/projects.example.yaml \
     scripts/verify-models.sh \
@@ -455,6 +457,10 @@ if [[ "$START_SERVICES" == "true" ]]; then
     echo
     echo "Starting AI Station..."
     ./scripts/ai start
+
+    if [[ "$SKIP_MODEL_CHECK" != "true" ]]; then
+        python3 ./scripts/provision_openwebui_whisper_cache.py
+    fi
 
     echo
     echo "Waiting for service health..."

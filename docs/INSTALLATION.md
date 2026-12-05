@@ -207,7 +207,11 @@ The release bootstrap provisions the `core` model profile and starts the
 general station. Its six manifest files total 25.98 GiB: Qwen3.8 27B plus its
 projector (16.20 GiB), embedding and reranker (7.43 GiB), and Qwen3-ASR plus
 its projector (2.35 GiB). These are weight sizes; the download cache can need
-additional storage. Preflight requires 80 GiB free. If you prepared the install
+additional storage. A new install also provisions the 2.88 GiB pinned
+Whisper fallback in the Open WebUI volume. The installer first checks that
+any existing compatible Whisper cache loads offline. Interrupted downloads
+keep their staging files for the next install attempt. Preflight requires
+80 GiB free. If you prepared the install
 without starting services, provision the same profile with `make models-core`,
 then rerun the installer to prepare the host gateway environment and start
 the services. The installer uses the pinned Python dependencies in
