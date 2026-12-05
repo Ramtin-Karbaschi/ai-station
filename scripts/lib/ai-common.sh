@@ -312,10 +312,13 @@ ai_last_or_default_profile() {
   local profile
   profile="$(ai_active_heavy_profile 2>/dev/null || true)"
   profile="$(tr -d '[:space:]' <<<"$profile")"
-  case "$profile" in
-    general|coder|reasoning|vision|ornith|qwen38|qwen4|longwriter) printf '%s\n' "$profile" ;;
-    *) printf '%s\n' "general" ;;
-  esac
+  if ! ai_is_heavy_profile "$profile"; then
+    profile="$(ai_load_env_value AI_STATION_DEFAULT_PROFILE)"
+  fi
+  if ! ai_is_heavy_profile "$profile"; then
+    profile=general
+  fi
+  printf '%s\n' "$profile"
 }
 
 ai_ensure_state_dir() {

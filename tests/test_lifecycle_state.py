@@ -16,6 +16,28 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @unittest.skipUnless(os.name == "posix", "Bash lifecycle helpers require POSIX")
 class LifecycleStateTests(unittest.TestCase):
+    def test_start_profile_prefers_active_model_then_configured_default(self) -> None:
+        command = r'''source "$1"
+active="$2"
+configured="$3"
+ai_active_heavy_profile() { printf '%s\n' "$active"; }
+ai_load_env_value() { [[ "$1" == AI_STATION_DEFAULT_PROFILE ]] && printf '%s\n' "$configured"; }
+ai_last_or_default_profile
+'''
+        for active, configured, expected in (
+            ("general", "qwen4", "general"),
+            ("", "qwen4", "qwen4"),
+            ("", "invalid", "general"),
+            ("", "", "general"),
+        ):
+            with self.subTest(active=active, configured=configured):
+                result = subprocess.run(
+                    ["bash", "-c", command, "bash", str(ROOT / "scripts/lib/ai-common.sh"),
+                     active, configured],
+                    check=True, capture_output=True, text=True,
+                )
+                self.assertEqual(result.stdout.strip(), expected)
+
     def test_verify_propagates_child_status_after_nonfatal_diagnostics(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)

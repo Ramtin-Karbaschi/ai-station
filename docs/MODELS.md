@@ -284,12 +284,20 @@ ai models use qwen4
 ~~~
 
 Use `Qwen4-35B-A3B-Q4_K_M` through LiteLLM at
-`http://127.0.0.1:4000/v1`. The candidate runs with an 8192-token context and
-takes the heavy GPU slot while active. Record the previous profile before the
-switch and restore it with `ai models use <previous-profile>` after evaluation
-or if candidate startup fails. Use `ai models stop` if no heavy profile was
-active beforehand. The existing public model defaults and Qwen3.8 files remain
-available.
+`http://127.0.0.1:4000/v1`. The candidate takes the heavy GPU slot and uses
+Qwen's [native 1,048,576-token limit](https://huggingface.co/Qwen/Qwen4-35B-A3B).
+The 24 GiB CUDA configuration uses Q8 KV caches, up to 32 GPU layers,
+36 CPU expert layers, and a CPU vision projector. The first request after
+loading can take longer while the mapped embeddings are read from disk.
+
+To make an accepted candidate the startup preference for one installation,
+set `AI_STATION_DEFAULT_PROFILE=qwen4` in its local `.env`. To select the
+same model for new Open WebUI chats, set
+`AI_STATION_WEBUI_DEFAULT_MODEL=Qwen4-35B-A3B-Q4_K_M` and
+`AI_STATION_WEBUI_CONTEXT=1048576`, then recreate the Open WebUI service.
+The shipped defaults still select Qwen3.8. Restore the
+previous profile with `ai models use <previous-profile>` if needed. Use
+`ai models stop` if no heavy profile was active before switching.
 
 ## Runtime profile switch
 
@@ -298,6 +306,7 @@ ai models use general
 ai models use coder
 ai models use ornith
 ai models use qwen38
+ai models use qwen4
 ai models use longwriter
 ai models stop
 ~~~
@@ -308,6 +317,7 @@ Admission dry-run:
 ai provider start llama-cpp-coder --dry-run
 ai provider start llama-cpp-ornith --dry-run
 ai provider start llama-cpp-qwen38 --dry-run
+ai provider start llama-cpp-qwen4 --dry-run
 ai provider start llama-cpp-longwriter --dry-run
 ~~~
 

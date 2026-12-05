@@ -346,14 +346,17 @@ class CatalogContractTests(unittest.TestCase):
         openai_configs = json.loads(
             compose["services"]["open-webui"]["environment"]["OPENAI_API_CONFIGS"]
         )
-        self.assertEqual(openai_configs["0"]["model_ids"], CANONICAL_CHAT_MODELS)
+        self.assertEqual(
+            openai_configs["0"]["model_ids"], CANONICAL_CHAT_MODELS + CANDIDATE_CHAT_MODELS
+        )
+        webui_default = "${AI_STATION_WEBUI_DEFAULT_MODEL:-" + CANONICAL_CHAT_MODELS[0] + "}"
         self.assertEqual(
             compose["services"]["open-webui"]["environment"]["DEFAULT_MODELS"],
-            CANONICAL_CHAT_MODELS[0],
+            webui_default,
         )
         self.assertEqual(
             compose["services"]["open-webui"]["environment"]["DEFAULT_PINNED_MODELS"],
-            CANONICAL_CHAT_MODELS[0],
+            webui_default,
         )
         self.assertEqual(
             compose["services"]["open-webui"]["environment"][

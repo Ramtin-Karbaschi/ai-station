@@ -261,14 +261,14 @@ services:
       ENABLE_OLLAMA_API: "False"
       OPENAI_API_BASE_URLS: "http://llm-gateway:4000/v1"
       OPENAI_API_KEYS: "${LITELLM_MASTER_KEY}"
-      OPENAI_API_CONFIGS: '{"0": {"enable": true, "prefix_id": "", "model_ids": ["Qwen3.8-27B-UD-Q4_K_M", "Ornith-1.5-35B-Q4_K_M", "Qwen3.8-27B-Reasoning-UD-Q4_K_M", "Qwen3.8-27B-Vision-UD-Q4_K_M", "LongWriter-Zero-32B-Q4_K_M"], "tags": [], "connection_type": "openai"}}'
+      OPENAI_API_CONFIGS: '{"0": {"enable": true, "prefix_id": "", "model_ids": ["Qwen3.8-27B-UD-Q4_K_M", "Ornith-1.5-35B-Q4_K_M", "Qwen3.8-27B-Reasoning-UD-Q4_K_M", "Qwen3.8-27B-Vision-UD-Q4_K_M", "LongWriter-Zero-32B-Q4_K_M", "Qwen4-35B-A3B-Q4_K_M"], "tags": [], "connection_type": "openai"}}'
 
       ENABLE_PERSISTENT_CONFIG: "False"
       ENABLE_EVALUATION_ARENA_MODELS: "False"
-      DEFAULT_MODELS: "Qwen3.8-27B-UD-Q4_K_M"
-      DEFAULT_PINNED_MODELS: "Qwen3.8-27B-UD-Q4_K_M"
+      DEFAULT_MODELS: "${AI_STATION_WEBUI_DEFAULT_MODEL:-Qwen3.8-27B-UD-Q4_K_M}"
+      DEFAULT_PINNED_MODELS: "${AI_STATION_WEBUI_DEFAULT_MODEL:-Qwen3.8-27B-UD-Q4_K_M}"
       DEFAULT_MODEL_METADATA: '{"capabilities": {"vision": true, "file_upload": true, "file_context": true, "web_search": true, "image_generation": false, "code_interpreter": false}, "defaultFeatureIds": ["web_search"]}'
-      DEFAULT_MODEL_PARAMS: '{"temperature": 0.2, "num_ctx": 262144, "max_tokens": 4096, "function_calling": "default"}'
+      DEFAULT_MODEL_PARAMS: '{"temperature": 0.2, "num_ctx": ${AI_STATION_WEBUI_CONTEXT:-262144}, "max_tokens": 4096, "function_calling": "default"}'
 
       CONTENT_EXTRACTION_ENGINE: "tika"
       TIKA_SERVER_URL: "http://tika:9998"

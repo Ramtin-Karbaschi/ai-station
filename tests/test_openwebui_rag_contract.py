@@ -26,7 +26,9 @@ class OpenWebuiRagContractTests(unittest.TestCase):
             "open-webui"
         ]["environment"]
         metadata = json.loads(env["DEFAULT_MODEL_METADATA"])
-        params = json.loads(env["DEFAULT_MODEL_PARAMS"])
+        context_default = "${AI_STATION_WEBUI_CONTEXT:-262144}"
+        self.assertIn(context_default, env["DEFAULT_MODEL_PARAMS"])
+        params = json.loads(env["DEFAULT_MODEL_PARAMS"].replace(context_default, "262144"))
         self.assertIn("web_search", metadata["defaultFeatureIds"])
         self.assertTrue(metadata["capabilities"]["web_search"])
         self.assertEqual(params["function_calling"], "default")

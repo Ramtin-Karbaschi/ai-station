@@ -340,11 +340,15 @@ services:
       - --port
       - "8094"
       - -ngl
-      - "999"
+      - "${LLM_QWEN4_GPU_LAYERS:-32}"
       - --n-cpu-moe
-      - "${LLM_QWEN4_CPU_MOE_LAYERS:-10}"
+      - "${LLM_QWEN4_CPU_MOE_LAYERS:-36}"
       - -c
-      - "8192"
+      - "1048576"
+      - --cache-type-k
+      - q8_0
+      - --cache-type-v
+      - q8_0
       - --parallel
       - "1"
       - --flash-attn
