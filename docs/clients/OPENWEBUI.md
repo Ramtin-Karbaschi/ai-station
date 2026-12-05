@@ -128,9 +128,13 @@ Do not mix 1024-d or 1536-d rows from retired embedders with 4096-d
 vectors. Rebuild every Knowledge collection after an embedding-width
 change (`scripts/reindex-openwebui-embeddings.py`). Open WebUI v0.13.5
 requires `PGVECTOR_USE_HALFVEC=true` above 2000-d. pgvector cannot
-HNSW-index 4096-d halfvec (max 4000), so the reindex script installs a
-sentinel HNSW on `subvector(vector,1,4000)` named
-`idx_document_chunk_vector`. Retrieval is exact cosine at 67 rows.
+ANN-index 4096-d halfvec (max 4000), so the derived image adds a fail-closed
+`PGVECTOR_INDEX_METHOD=exact` option that skips ANN index creation above that
+limit. Clean database startup therefore succeeds without an index, while
+cosine retrieval still scans the complete 4096-d halfvec. Existing
+`idx_document_chunk_vector` sentinel indexes on `subvector(vector,1,4000)`
+are left untouched. Lower dimensions retain upstream HNSW/IVFFlat behavior.
+Retrieval is exact cosine at 67 rows.
 ~~~
 
 Hybrid search and the CPU reranker start with `ai start`. They do not

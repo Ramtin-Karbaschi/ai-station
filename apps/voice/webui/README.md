@@ -1,8 +1,8 @@
 # Open WebUI 0.13.5 image patches
 
-`patch_compiled.py` and `patch_sso_backend.py` are fail-closed build-time
-patches for the pinned Open WebUI 0.13.5 image. They do not modify a running
-container or require a full frontend rebuild.
+`patch_compiled.py`, `patch_sso_backend.py`, and `patch_pgvector_index.py`
+are fail-closed build-time patches for the pinned Open WebUI 0.13.5 image.
+They do not modify a running container or require a full frontend rebuild.
 
 Recognized commands are exact standalone transcripts after normalization:
 
@@ -49,6 +49,16 @@ never promotes an OAuth user because that account happens to be the only user.
 The local password operator remains independent of OAuth. An audit-write failure
 also denies the callback. Token responses, claims, and exception details are
 removed from OAuth error logs.
+
+## Exact cosine for oversized halfvec
+
+`patch_pgvector_index.py` adds the `PGVECTOR_INDEX_METHOD=exact` setting to
+the pinned backend. With halfvec dimensions above 4000, startup skips ANN
+index creation and iterative-scan settings; retrieval still orders by the
+full-width cosine-distance expression. Existing indexes are left unchanged.
+At widths that fit the upstream ANN limits, the setting falls back to the
+upstream HNSW or IVFFlat choice. Every patch anchor must match once or the
+image build fails.
 
 No new service or frontend is required. In a derived image build, run the
 patch after frontend assets are produced and replace only the verified chunk

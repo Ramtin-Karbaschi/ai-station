@@ -47,6 +47,7 @@ class OpenWebuiRagContractTests(unittest.TestCase):
         self.assertEqual(env["RAG_TOP_K_RERANKER"], "3")
         self.assertEqual(env["RAG_FULL_CONTEXT"], "False")
         self.assertEqual(env["VECTOR_DB"], "pgvector")
+        self.assertEqual(env["PGVECTOR_INDEX_METHOD"], "exact")
         self.assertEqual(env["PGVECTOR_INITIALIZE_MAX_VECTOR_LENGTH"], "4096")
         self.assertEqual(env["PGVECTOR_USE_HALFVEC"], "true")
         self.assertIn("function_calling", env["DEFAULT_MODEL_PARAMS"])
@@ -75,6 +76,8 @@ class OpenWebuiRagContractTests(unittest.TestCase):
         )
         self.assertIn("halfvec", reindex)
         self.assertIn("subvector(vector, 1, 4000)", reindex)
+        dockerfile = (ROOT / "apps/voice/webui/Dockerfile").read_text(encoding="utf-8")
+        self.assertIn("patch_pgvector_index.py /app/backend/open_webui", dockerfile)
 
     def test_reranker_stays_cpu_and_production(self) -> None:
         providers = yaml.safe_load(PROVIDERS.read_text(encoding="utf-8"))
