@@ -56,6 +56,9 @@ class ModelProviderContractTests(unittest.TestCase):
             if item["destination"] == f"models/{general_mmproj}"
         )
         expected.add(projector["id"])
+        expected.update(
+            item["id"] for item in manifest["models"] if "qwen4-candidate" in item["profiles"]
+        )
 
         asr_provider = sources["providers"]["providers"]["llama-cpp-asr"]
         self.assertIn("speech_to_text", asr_provider["capabilities"])
@@ -78,7 +81,7 @@ class ModelProviderContractTests(unittest.TestCase):
         self.assertTrue(core <= required)
         self.assertEqual(
             sum(item["size_bytes"] for item in manifest["models"] if item["id"] in core),
-            27_895_296_096,
+            61_407_328_800,
         )
 
     def test_matrix_is_clean_and_preserves_intentional_aliases(self) -> None:

@@ -26,9 +26,9 @@ class OpenWebuiRagContractTests(unittest.TestCase):
             "open-webui"
         ]["environment"]
         metadata = json.loads(env["DEFAULT_MODEL_METADATA"])
-        context_default = "${AI_STATION_WEBUI_CONTEXT:-262144}"
+        context_default = "${AI_STATION_WEBUI_CONTEXT:-1048576}"
         self.assertIn(context_default, env["DEFAULT_MODEL_PARAMS"])
-        params = json.loads(env["DEFAULT_MODEL_PARAMS"].replace(context_default, "262144"))
+        params = json.loads(env["DEFAULT_MODEL_PARAMS"].replace(context_default, "1048576"))
         self.assertIn("web_search", metadata["defaultFeatureIds"])
         self.assertTrue(metadata["capabilities"]["web_search"])
         self.assertEqual(params["function_calling"], "default")
@@ -131,7 +131,7 @@ class OpenWebuiRagContractTests(unittest.TestCase):
         self.assertIn("does not store PDFs", docs)
         self.assertIn("function_calling=default", docs)
         self.assertIn("max_tokens 4096", docs)
-        self.assertIn("262144-token", docs)
+        self.assertIn("1,048,576-token", docs)
         manager = MANAGER.read_text(encoding="utf-8")
         self.assertIn("Workspace -> Knowledge", manager)
         win_readme = WIN_README.read_text(encoding="utf-8")

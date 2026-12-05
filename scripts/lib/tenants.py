@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 TENANT_ID_RE = re.compile(r"^[a-z][a-z0-9-]{1,31}$")
-DEFAULT_MODELS = ("Qwen3.8-27B-UD-Q4_K_M",)
+DEFAULT_MODELS = ("Qwen4-35B-A3B-Q4_K_M",)
 
 
 class TenantError(RuntimeError):

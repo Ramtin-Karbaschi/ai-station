@@ -8,10 +8,12 @@
       "filename": "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",
       "id": "qwen4-35b-a3b-q4-shard-1",
       "profiles": [
+        "all",
+        "core",
         "qwen4-candidate"
       ],
       "repo_id": "ggml-org/Qwen4-35B-A3B-GGUF",
-      "required_for_runtime": false,
+      "required_for_runtime": true,
       "revision": "06c1bf24df22f0045948928730f4ac8169a81f30",
       "revision_is_immutable": true,
       "role": "candidate_qwen4",
@@ -23,10 +25,12 @@
       "filename": "Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf",
       "id": "qwen4-35b-a3b-q4-shard-2",
       "profiles": [
+        "all",
+        "core",
         "qwen4-candidate"
       ],
       "repo_id": "ggml-org/Qwen4-35B-A3B-GGUF",
-      "required_for_runtime": false,
+      "required_for_runtime": true,
       "revision": "06c1bf24df22f0045948928730f4ac8169a81f30",
       "revision_is_immutable": true,
       "role": "candidate_qwen4",
@@ -38,10 +42,12 @@
       "filename": "Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf",
       "id": "qwen4-35b-a3b-q4-shard-3",
       "profiles": [
+        "all",
+        "core",
         "qwen4-candidate"
       ],
       "repo_id": "ggml-org/Qwen4-35B-A3B-GGUF",
-      "required_for_runtime": false,
+      "required_for_runtime": true,
       "revision": "06c1bf24df22f0045948928730f4ac8169a81f30",
       "revision_is_immutable": true,
       "role": "candidate_qwen4",
@@ -53,10 +59,12 @@
       "filename": "mmproj-Qwen4-35B-A3B-Q8_0.gguf",
       "id": "qwen4-35b-a3b-mmproj-q8",
       "profiles": [
+        "all",
+        "core",
         "qwen4-candidate"
       ],
       "repo_id": "ggml-org/Qwen4-35B-A3B-GGUF",
-      "required_for_runtime": false,
+      "required_for_runtime": true,
       "revision": "06c1bf24df22f0045948928730f4ac8169a81f30",
       "revision_is_immutable": true,
       "role": "vision_mmproj",
@@ -1147,7 +1155,7 @@
       "description": "Complete model pack including coding, reasoning, vision, and reranking models."
     },
     "core": {
-      "description": "Default station start models: general chat, vision projector, embedding, reranker, and speech recognition."
+      "description": "Default Qwen4 chat/vision, retained Qwen3.8 fallback, embedding, reranker and speech recognition."
     },
     "experimental-comfyui": {
       "description": "Retained ComfyUI MiniMax Music3/H3 and FLUX.2-dev still-image packs. Never experimental. Never delete. GPU-exclusive overlay; start with ai provider start comfyui-media-experimental (ADR-015, ADR-018)."

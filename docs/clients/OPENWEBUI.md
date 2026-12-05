@@ -109,7 +109,7 @@ profile. ComfyUI must be stopped first; it cannot share the GPU.
 3. Create one collection per topic (one "notebook").
 4. Upload PDFs or text. Apache Tika extracts text; Tesseract handles
    Persian and English scans.
-5. Start a chat with `Qwen3.8-27B-UD-Q4_K_M`.
+5. Start a chat with `Qwen4-35B-A3B-Q4_K_M`.
 6. Attach that Knowledge collection to the chat (Focused Retrieval).
 7. Ask questions. Keep generated briefings in **Notes** and attach a
    Note when you need the full draft in context.
@@ -142,22 +142,19 @@ replace pgvector (ADR-005). Candidate pool is 20 chunks; at most 3 enter
 the prompt.
 
 Limits: 20 files, 150 MiB each, 512-token chunks. Full-context mode is
-off so large collections cannot overflow the 262144-token chat window.
+off so large collections cannot consume the 1,048,576-token chat window.
 
 
 ## Chat length vs context window
 
-Open WebUI default sampling is `function_calling=default`, `num_ctx` 262144,
+Open WebUI default sampling is `function_calling=default`, `num_ctx` 1048576,
 and max_tokens 4096 (`DEFAULT_MODEL_PARAMS` in `compose.yml`).
 
-- **262144** is the llama.cpp **context** window for Qwen3.8 general
-  (prompt + RAG + history + output). Measured 2026-08-27: Q4 KV,
-  flash-attn, 138801-token ingest, 22401 MiB VRAM.
-- **4096** is the default **completion** budget. Replies that stop mid-sentence
-  with `finish_reason=length` hit this cap, not the 262144 input window.
+- **1048576** is the configured llama.cpp **context** window for Qwen4
+  (prompt + RAG + history + output).
+- **4096** is the default **completion** budget.
 - Persistent Open WebUI config is off, so compose env is the source of truth.
-- Long chat history plus RAG can still fill 262144 and truncate; that is a
-  context limit, not the output cap.
+- Long chat history and RAG consume context alongside generated tokens.
 
 ## Windows Manager
 

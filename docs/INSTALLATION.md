@@ -203,10 +203,10 @@ sudo ./scripts/ai status
 sudo ./scripts/ai verify
 ~~~
 
-The release bootstrap provisions the `core` model profile and starts the
-general station. Its six manifest files total 25.98 GiB: Qwen3.8 27B plus its
-projector (16.20 GiB), embedding and reranker (7.43 GiB), and Qwen3-ASR plus
-its projector (2.35 GiB). These are weight sizes; the download cache can need
+The release bootstrap provisions the `core` model profile and starts Qwen4
+35B A3B. The ten files total 57.19 GiB and include the Qwen4 vision projector,
+the retained Qwen3.8 fallback, embedding, reranker and speech recognition.
+The download cache can need
 additional storage. A new install also provisions the 2.88 GiB pinned
 Whisper fallback in the Open WebUI volume. The installer first checks that
 any existing compatible Whisper cache loads offline. Interrupted downloads

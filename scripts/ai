@@ -281,7 +281,7 @@ cmd_health() {
 }
 
 cmd_start() {
-  local profile=""
+  local profile="" selected_automatically=0
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --profile)
@@ -296,7 +296,8 @@ cmd_start() {
   done
 
   if [[ -z "$profile" ]]; then
-    profile="$(ai_last_or_default_profile)"
+    profile="${restart_automatic_profile:-$(ai_last_or_default_profile)}"
+    selected_automatically=1
   fi
 
   if ! ai_is_heavy_profile "$profile"; then
@@ -311,10 +312,11 @@ cmd_start() {
   # driver failures remain GPU-path failures; they never silently downgrade.
   local cpu_runtime=0 gpu_status
   gpu_status="$(ai_runtime_gpu_status 2>/dev/null || printf 'unknown')"
-  if [[ "$profile" == general ]] \
+  if [[ "$profile" == general || ( "$profile" == qwen4 && "$selected_automatically" == 1 ) ]] \
     && [[ "$(ai_cpu_fallback_enabled)" == true ]] \
     && [[ "$gpu_status" == no_adapters || "$gpu_status" == wsl_gpu_unavailable ]]; then
     cpu_runtime=1
+    profile=general
     echo "GPU unavailable in WSL (${gpu_status}); using explicitly enabled bounded CPU fallback."
   elif [[ "$profile" == general && "$gpu_status" == available ]]; then
     echo "GPU visible; starting the normal GPU runtime."
@@ -421,7 +423,7 @@ cmd_stop() {
 }
 
 cmd_restart() {
-  local profile=""
+  local profile="" restart_automatic_profile=""
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --profile)
@@ -436,6 +438,7 @@ cmd_restart() {
   done
   if [[ -z "$profile" ]]; then
     profile="$(ai_last_or_default_profile)"
+    restart_automatic_profile="$profile"
   fi
   if ! ai_is_heavy_profile "$profile"; then
     echo "ERROR: invalid profile '$profile' (general|coder|reasoning|vision|ornith|qwen38|qwen4|longwriter)" >&2
@@ -446,7 +449,11 @@ cmd_restart() {
   # Hold one lock across the complete stop/start transition.
   ai_lifecycle_lock "restart"
   cmd_stop
-  cmd_start --profile "$profile"
+  if [[ -n "$restart_automatic_profile" ]]; then
+    cmd_start
+  else
+    cmd_start --profile "$profile"
+  fi
 }
 
 cmd_logs_snapshot() {

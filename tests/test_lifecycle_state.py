@@ -27,8 +27,8 @@ ai_last_or_default_profile
         for active, configured, expected in (
             ("general", "qwen4", "general"),
             ("", "qwen4", "qwen4"),
-            ("", "invalid", "general"),
-            ("", "", "general"),
+            ("", "invalid", "qwen4"),
+            ("", "", "qwen4"),
         ):
             with self.subTest(active=active, configured=configured):
                 result = subprocess.run(

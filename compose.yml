@@ -265,10 +265,10 @@ services:
 
       ENABLE_PERSISTENT_CONFIG: "False"
       ENABLE_EVALUATION_ARENA_MODELS: "False"
-      DEFAULT_MODELS: "${AI_STATION_WEBUI_DEFAULT_MODEL:-Qwen3.8-27B-UD-Q4_K_M}"
-      DEFAULT_PINNED_MODELS: "${AI_STATION_WEBUI_DEFAULT_MODEL:-Qwen3.8-27B-UD-Q4_K_M}"
+      DEFAULT_MODELS: "${AI_STATION_WEBUI_DEFAULT_MODEL:-Qwen4-35B-A3B-Q4_K_M}"
+      DEFAULT_PINNED_MODELS: "${AI_STATION_WEBUI_DEFAULT_MODEL:-Qwen4-35B-A3B-Q4_K_M}"
       DEFAULT_MODEL_METADATA: '{"capabilities": {"vision": true, "file_upload": true, "file_context": true, "web_search": true, "image_generation": false, "code_interpreter": false}, "defaultFeatureIds": ["web_search"]}'
-      DEFAULT_MODEL_PARAMS: '{"temperature": 0.2, "num_ctx": ${AI_STATION_WEBUI_CONTEXT:-262144}, "max_tokens": 4096, "function_calling": "default"}'
+      DEFAULT_MODEL_PARAMS: '{"temperature": 0.2, "num_ctx": ${AI_STATION_WEBUI_CONTEXT:-1048576}, "max_tokens": 4096, "function_calling": "default"}'
 
       CONTENT_EXTRACTION_ENGINE: "tika"
       TIKA_SERVER_URL: "http://tika:9998"
@@ -446,7 +446,7 @@ services:
       N8N_PERSONALIZATION_ENABLED: "false"
       N8N_HIRING_BANNER_ENABLED: "false"
       # Instance AI / OpenAI-compatible nodes talk to LiteLLM only (ADR-021).
-      N8N_INSTANCE_AI_MODEL: "${N8N_INSTANCE_AI_MODEL:-Qwen3.8-27B-UD-Q4_K_M}"
+      N8N_INSTANCE_AI_MODEL: "${N8N_INSTANCE_AI_MODEL:-Qwen4-35B-A3B-Q4_K_M}"
       N8N_INSTANCE_AI_MODEL_URL: "${N8N_INSTANCE_AI_MODEL_URL:-http://llm-gateway:4000/v1}"
       N8N_INSTANCE_AI_MODEL_API_KEY: "${N8N_LLM_API_KEY:-}"
       N8N_INSTANCE_AI_SEARXNG_URL: "${N8N_INSTANCE_AI_SEARXNG_URL:-http://searxng:8080}"

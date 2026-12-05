@@ -16,12 +16,14 @@ from typing import Any
 
 API_BASE = "http://127.0.0.1:4000/v1"
 MODELS = {
+    "qwen4": "Qwen4-35B-A3B-Q4_K_M",
     "coder": "Ornith-1.5-35B-Q4_K_M",
     "general": "Qwen3.8-27B-UD-Q4_K_M",
     "reasoning": "Qwen3.8-27B-Reasoning-UD-Q4_K_M",
     "ornith": "Ornith-1.5-35B-Q4_K_M",
 }
 EXPECTED = {
+    MODELS["qwen4"]: (1_048_576, 4096, True),
     MODELS["coder"]: (8192, 4096, True),
     MODELS["general"]: (262144, 2048, True),
     MODELS["reasoning"]: (262144, 2048, True),

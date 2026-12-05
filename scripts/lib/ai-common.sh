@@ -316,7 +316,7 @@ ai_last_or_default_profile() {
     profile="$(ai_load_env_value AI_STATION_DEFAULT_PROFILE)"
   fi
   if ! ai_is_heavy_profile "$profile"; then
-    profile=general
+    profile=qwen4
   fi
   printf '%s\n' "$profile"
 }

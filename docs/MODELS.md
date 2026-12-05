@@ -94,7 +94,7 @@ Studio 2026 additions are not production until a local smoke exists (ADR-028):
 
 | Pack | Size (GiB) |
 |---|---:|
-| Core (general + retrieval + ASR) | 25.98 |
+| Core (Qwen4 + Qwen3.8 fallback + retrieval + ASR) | 57.19 |
 | Other chat/vision/rerank GGUFs | 40.17 |
 | Retained chat (Ornith + Qwen3.8 + LongWriter) | 54.91 |
 | ComfyUI MiniMax Music 3 | 11.10 |
@@ -149,11 +149,12 @@ Each model entry contains:
 
 Files required for the default station start:
 
-- Qwen3.8 27B shared general/reasoning GGUF and vision projector;
+- Qwen4 35B A3B GGUF shards and vision projector;
+- Qwen3.8 27B and its vision projector for the retained general and CPU profiles;
 - Qwen3 Embedding 8B Q4_K_M and Qwen3 Reranker 4B Q6_K;
 - Qwen3-ASR 1.7B Q8 and its audio projector.
 
-The six files total **25.98 GiB** by manifest byte sizes. The model profile is
+The ten files total **57.19 GiB** by manifest byte sizes. The model profile is
 the source for both installer provisioning and `make models-core`.
 
 ~~~bash
@@ -269,7 +270,7 @@ silently overwritten.
 /srv/ai-station/models/comfyui
 ~~~
 
-## Qwen4 35B A3B candidate
+## Qwen4 35B A3B
 
 The 31.21 GiB pack contains `qwen4-35b-a3b-q4-shard-1`,
 `qwen4-35b-a3b-q4-shard-2`, `qwen4-35b-a3b-q4-shard-3`, and the
@@ -284,21 +285,19 @@ ai models use qwen4
 ~~~
 
 Use `Qwen4-35B-A3B-Q4_K_M` through LiteLLM at
-`http://127.0.0.1:4000/v1`. The candidate takes the heavy GPU slot and uses
+`http://127.0.0.1:4000/v1`. Qwen4 takes the heavy GPU slot and uses
 Qwen's [native 1,048,576-token limit](https://huggingface.co/Qwen/Qwen4-35B-A3B).
 The 24 GiB CUDA configuration uses Q8 KV caches, up to 32 GPU layers,
 36 CPU expert layers, and a CPU vision projector. The first request after
 loading can take longer while the mapped embeddings are read from disk.
 LiteLLM allows up to two hours on this route for long prompt processing.
 
-To make an accepted candidate the startup preference for one installation,
-set `AI_STATION_DEFAULT_PROFILE=qwen4` in its local `.env`. To select the
-same model for new Open WebUI chats, set
-`AI_STATION_WEBUI_DEFAULT_MODEL=Qwen4-35B-A3B-Q4_K_M` and
-`AI_STATION_WEBUI_CONTEXT=1048576`, then recreate the Open WebUI service.
-The shipped defaults still select Qwen3.8. Restore the
-previous profile with `ai models use <previous-profile>` if needed. Use
-`ai models stop` if no heavy profile was active before switching.
+Qwen4 is the shipped startup and Open WebUI default. An existing active
+profile or an explicit `AI_STATION_DEFAULT_PROFILE` takes precedence for
+startup. On a CPU-fallback installation, set `AI_STATION_WEBUI_DEFAULT_MODEL`
+to `Qwen3.8-27B-UD-Q4_K_M` and match `AI_STATION_WEBUI_CONTEXT` to the bounded
+CPU runtime, then recreate the Open WebUI service. Use
+`ai models use <previous-profile>` to switch an existing station back.
 
 ## Runtime profile switch
 

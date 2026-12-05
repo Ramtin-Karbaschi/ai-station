@@ -138,7 +138,8 @@ verified.
 
 | Profile | OpenCode capability | Context/output |
 |---|---|---:|
-| coder | default agentic developer | 8192 / 4096 |
+| qwen4 | default, tool-capable chat and images | 1048576 / 4096 |
+| coder | agentic developer | 8192 / 4096 |
 | general | tool-capable general work | 262144 / 2048 |
 | ornith | optional tool-capable coding | 8192 / 4096 |
 | reasoning | analysis/chat; tool_call true | 262144 / 2048 |

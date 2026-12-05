@@ -42,11 +42,14 @@ class OpenCodeClientContractTests(unittest.TestCase):
 
     def test_models_match_catalog_and_capabilities(self) -> None:
         expected = {
+            "Qwen4-35B-A3B-Q4_K_M": (1_048_576, 4096, True),
             "Ornith-1.5-35B-Q4_K_M": (8192, 4096, True),
             "Qwen3.8-27B-UD-Q4_K_M": (262144, 2048, True),
             "Qwen3.8-27B-Reasoning-UD-Q4_K_M": (262144, 2048, True),
         }
         self.assertEqual(set(self.models), set(expected))
+        self.assertEqual(self.config["model"], "ai-station/Qwen4-35B-A3B-Q4_K_M")
+        self.assertEqual(self.config["small_model"], self.config["model"])
         for model_id, (context, output, tools) in expected.items():
             with self.subTest(model=model_id):
                 self.assertEqual(self.models[model_id]["limit"]["context"], context)

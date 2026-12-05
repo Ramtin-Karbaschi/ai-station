@@ -184,8 +184,8 @@ sudo ./scripts/ai verify
 ~~~
 
 The installer provisions the current core model set before its first start.
-The weights total 25.98 GiB: Qwen3.8 27B plus its projector (16.20 GiB),
-embedding and reranker (7.43 GiB), and Qwen3-ASR plus its projector (2.35 GiB).
+The weights total 57.19 GiB, including Qwen4 35B A3B and its vision
+projector (31.21 GiB), the retained Qwen3.8 fallback, retrieval, and ASR.
 Download-cache overhead is additional; preflight requires at least 80 GiB free.
 The published `v2026.12.04` pack requires an already provisioned environment.
 See the [first-install status](docs/INSTALLATION.md#first-install-status).
