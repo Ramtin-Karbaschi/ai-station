@@ -8,37 +8,14 @@ AI_STATION_ROOT="$ROOT"
 source "$ROOT/scripts/lib/ai-common.sh"
 # shellcheck source=scripts/lib/chat-readiness.sh
 source "$ROOT/scripts/lib/chat-readiness.sh"
+# shellcheck source=scripts/lib/check-report.sh
+source "$ROOT/scripts/lib/check-report.sh"
 
 fail=0
 active_profile=""
-finished=0
-checks=()
-
-emit_json() {
-  local status="$1"
-  if (( ! finished )); then
-    checks+=(verifier failed "Run ai verify to diagnose the interrupted check.")
-  fi
-  printf '%s\0' "${checks[@]}" | python3 -c '
-import json
-import sys
-
-fields = sys.stdin.buffer.read().decode().split("\0")[:-1]
-checks = [
-    {"id": check, "status": status, "next_step": next_step or None}
-    for check, status, next_step in zip(fields[::3], fields[1::3], fields[2::3], strict=True)
-]
-print(json.dumps({
-    "schema_version": 1,
-    "ok": sys.argv[1] == "0",
-    "checks": checks,
-}, indent=2))
-' "$status" >&3
-}
 
 if [[ "${1:-}" == "--json" && "$#" == 1 ]]; then
-  exec 3>&1 1>/dev/null 2>&1
-  trap 'emit_json "$?"' EXIT
+  check_report_start
 elif (( $# )); then
   echo "Usage: verify.sh [--json]" >&2
   exit 2
@@ -46,7 +23,7 @@ fi
 
 record_check() {
   local id="$1" status="$2" next_step="${3:-}"
-  checks+=("$id" "$status" "$next_step")
+  check_report_record "$id" "$status" "$next_step"
   if [[ "$status" == failed ]]; then
     fail=1
   fi
@@ -270,5 +247,5 @@ else
   record_check docker_network failed "Check docker info, then run ai status."
 fi
 
-finished=1
+check_report_complete=1
 exit "$fail"

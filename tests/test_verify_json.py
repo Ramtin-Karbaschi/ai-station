@@ -66,6 +66,35 @@ esac""",
         self.assertEqual(checks["public_chat"]["status"], "skipped")
         self.assertEqual(checks["docker_network"]["status"], "passed")
 
+    def test_preflight_separates_disk_and_docker_failures(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            for name, body in {
+                "df": "printf '%s\n' 'Filesystem 1024-blocks Used Available' 'disk 1024 1023 1'",
+                "docker": "exit 1",
+            }.items():
+                command = directory / name
+                command.write_text("#!/bin/sh\n" + body + "\n", encoding="utf-8")
+                command.chmod(0o755)
+            result = subprocess.run(
+                ["bash", str(ROOT / "scripts/preflight-install.sh"), "--json",
+                 "--no-gpu", "--min-free-gb", "1", "--data-root", str(directory)],
+                env={**os.environ, "PATH": f"{directory}{os.pathsep}{os.environ['PATH']}"},
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stderr, "")
+        self.assertNotIn(tmp, result.stdout)
+        report = json.loads(result.stdout)
+        self.assertFalse(report["ok"])
+        checks = {check["id"]: check for check in report["checks"]}
+        for check in ("storage_capacity", "docker_daemon", "docker_compose"):
+            self.assertEqual(checks[check]["status"], "failed")
+            self.assertTrue(checks[check]["next_step"])
+        self.assertEqual(checks["nvidia_gpu"]["status"], "warning")
+
 
 if __name__ == "__main__":
     unittest.main()

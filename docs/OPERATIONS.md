@@ -38,6 +38,11 @@ verification exits nonzero. The JSON mode probes the running station
 without starting Docker or activating a model. Use `ai verify` for the
 human-readable service details.
 
+`./scripts/preflight-install.sh --json` uses the same schema with installation
+checks for Docker, source files, storage, and GPU visibility. A `warning` can
+appear with `ok: true`, such as when running with `--no-gpu`. Both JSON
+commands require Python 3.
+
 Windows Desktop and Manager call this same `scripts/ai` entrypoint.
 Application projects must call:
 
