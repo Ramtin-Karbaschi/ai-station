@@ -20,7 +20,10 @@ class VerifyJsonTest(unittest.TestCase):
 esac""",
             "docker": """case "$1" in
     ps) echo ai-station-llm-general ;;
-    exec) echo 'container detail must stay out of JSON'; exit 1 ;;
+    exec)
+        case "$*" in *'-i ai-station-tika'*) touch "$UNEXPECTED_OCR_STDIN" ;; esac
+        echo 'container detail must stay out of JSON'
+        exit 1 ;;
     network) exit 0 ;;
     *) exit 92 ;;
 esac""",
@@ -37,6 +40,7 @@ esac""",
                 command.chmod(0o755)
             chat_attempt = directory / "chat-attempt"
             start_attempt = directory / "start-attempt"
+            ocr_stdin = directory / "ocr-stdin"
             result = subprocess.run(
                 ["bash", str(ROOT / "scripts/ai"), "verify", "--json"],
                 env={
@@ -45,6 +49,7 @@ esac""",
                     "AI_ACTIVE_PROFILE_FILE": str(directory / "missing-profile"),
                     "UNEXPECTED_CHAT": str(chat_attempt),
                     "UNEXPECTED_START": str(start_attempt),
+                    "UNEXPECTED_OCR_STDIN": str(ocr_stdin),
                 },
                 capture_output=True,
                 text=True,
@@ -52,6 +57,7 @@ esac""",
             )
             self.assertFalse(chat_attempt.exists())
             self.assertFalse(start_attempt.exists())
+            self.assertFalse(ocr_stdin.exists())
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stderr, "")
         report = json.loads(result.stdout)

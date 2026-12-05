@@ -216,7 +216,7 @@ else
   record_check public_chat skipped "Resolve the chat profile and active runtime checks."
 fi
 
-if docker exec -i ai-station-tika sh -lc 'tesseract --list-langs | grep -qx fas'; then
+if docker exec ai-station-tika sh -lc 'tesseract --list-langs | grep -qx fas'; then
   echo "OK: Persian OCR language pack"
   record_check persian_ocr passed
 else
