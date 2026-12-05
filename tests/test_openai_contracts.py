@@ -52,6 +52,12 @@ class WebUIModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
 
 
 class TetherBrowserPermissionTests(unittest.TestCase):
+    def test_operator_opt_in_enables_openwebui_auto_permissions_by_default(self) -> None:
+        compose = yaml.safe_load((ROOT / "compose.yml").read_text(encoding="utf-8"))
+        environment = compose["services"]["open-webui"]["environment"]
+        for flag in ("ENABLE_TOOL_PERMISSIONS", "ENABLE_TOOL_PERMISSIONS_AUTO"):
+            self.assertEqual(environment[flag], "${" + flag + ":-${AI_STATION_WEBUI_TRUST_TETHER_BROWSER_READS:-false}}")
+
     def test_only_opted_in_tether_browser_reads_in_auto_mode_skip_review(self) -> None:
         upstream = """import math
 def requires_tool_approval(metadata, call, tool, params):
