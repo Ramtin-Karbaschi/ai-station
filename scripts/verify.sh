@@ -11,15 +11,56 @@ source "$ROOT/scripts/lib/chat-readiness.sh"
 
 fail=0
 active_profile=""
+finished=0
+checks=()
+
+emit_json() {
+  local status="$1"
+  if (( ! finished )); then
+    checks+=(verifier failed "Run ai verify to diagnose the interrupted check.")
+  fi
+  printf '%s\0' "${checks[@]}" | python3 -c '
+import json
+import sys
+
+fields = sys.stdin.buffer.read().decode().split("\0")[:-1]
+checks = [
+    {"id": check, "status": status, "next_step": next_step or None}
+    for check, status, next_step in zip(fields[::3], fields[1::3], fields[2::3], strict=True)
+]
+print(json.dumps({
+    "schema_version": 1,
+    "ok": sys.argv[1] == "0",
+    "checks": checks,
+}, indent=2))
+' "$status" >&3
+}
+
+if [[ "${1:-}" == "--json" && "$#" == 1 ]]; then
+  exec 3>&1 1>/dev/null 2>&1
+  trap 'emit_json "$?"' EXIT
+elif (( $# )); then
+  echo "Usage: verify.sh [--json]" >&2
+  exit 2
+fi
+
+record_check() {
+  local id="$1" status="$2" next_step="${3:-}"
+  checks+=("$id" "$status" "$next_step")
+  if [[ "$status" == failed ]]; then
+    fail=1
+  fi
+}
 
 check_url() {
-  local url="$1"
-  local label="$2"
+  local url="$1" label="$2" id="$3" next_step="$4"
   if curl -fsS --max-time 15 "$url" >/dev/null 2>&1; then
     echo "OK: $label"
+    record_check "$id" passed
   else
     echo "FAIL: $label ($url)"
-    fail=1
+    record_check "$id" failed "$next_step"
+    return 1
   fi
 }
 
@@ -29,19 +70,13 @@ check_post_route_not_404() {
   local status
   status="$(curl -sS -o /dev/null -w "%{http_code}" --max-time 15 -X POST "$url" 2>/dev/null || true)"
   case "$status" in
-    400|415|422)
+    400|415|422|2*|3*)
       echo "OK: $label"
-      ;;
-    404|000|"")
-      echo "FAIL: $label ($url returned ${status:-000})"
-      fail=1
-      ;;
-    2*|3*)
-        echo "OK: $label"
+      record_check unified_stt_route passed
       ;;
     *)
-      echo "FAIL: $label ($url returned $status)"
-      fail=1
+      echo "FAIL: $label ($url returned ${status:-000})"
+      record_check unified_stt_route failed "Check the host gateway and ASR service in ai status."
       ;;
   esac
 }
@@ -81,7 +116,6 @@ case "$active_profile" in
   longwriter) chat_model="LongWriter-Zero-32B-Q4_K_M" ;;
   comfyui-experimental)
     echo "FAIL: no active chat model; ComfyUI is a media runtime"
-    fail=1
     ;;
   "")
     if [[ "$runtime_mode" == "cpu_fallback" ]]; then
@@ -91,24 +125,28 @@ case "$active_profile" in
       echo "Detected active bounded CPU chat runtime via host /health."
     else
       echo "FAIL: no active GPU or CPU chat runtime; verify will not launch one"
-      fail=1
     fi
     ;;
   *)
     echo "FAIL: no chat canary mapping for active profile '$active_profile'"
-    fail=1
     ;;
 esac
 
-check_url http://127.0.0.1:3000 "Open WebUI"
-check_url http://127.0.0.1:4000/health/liveliness "LiteLLM Gateway"
-check_url http://127.0.0.1:8888/health "Host Gateway"
-check_url http://127.0.0.1:8890/health "UI Gateway"
-check_url http://127.0.0.1:9998/tika "Apache Tika"
-check_url "http://127.0.0.1:8889/search?q=test&format=json" "SearXNG"
-check_url http://127.0.0.1:8090/v1/models "Embedding Server"
-check_url http://127.0.0.1:8091/v1/models "Reranker Server"
-check_url http://127.0.0.1:8092/v1/models "Qwen3-ASR"
+if [[ -n "${chat_model:-}" ]]; then
+  record_check chat_profile passed
+else
+  record_check chat_profile failed "Run ai status, then start a supported chat profile."
+fi
+
+check_url http://127.0.0.1:3000 "Open WebUI" open_webui "Run ai logs webui." || true
+check_url http://127.0.0.1:4000/health/liveliness "LiteLLM Gateway" litellm "Run ai logs gateway." || true
+check_url http://127.0.0.1:8888/health "Host Gateway" host_gateway "Check the host gateway service in ai status." || true
+check_url http://127.0.0.1:8890/health "UI Gateway" ui_gateway "Check the UI gateway service in ai status." || true
+check_url http://127.0.0.1:9998/tika "Apache Tika" tika "Run ai logs tika." || true
+check_url "http://127.0.0.1:8889/search?q=test&format=json" "SearXNG" searxng "Run ai status and check the SearXNG container." || true
+check_url http://127.0.0.1:8090/v1/models "Embedding Server" embedding "Check the embedding service and verify its files with ai models verify." || true
+check_url http://127.0.0.1:8091/v1/models "Reranker Server" reranker "Check the reranker service and verify its files with ai models verify." || true
+check_url http://127.0.0.1:8092/v1/models "Qwen3-ASR" asr "Check the ASR service and verify its files with ai models verify." || true
 check_post_route_not_404 http://127.0.0.1:8888/v1/audio/transcriptions "Host Gateway unified STT route"
 
 # Gateways must stay on loopback. The host gateway may additionally expose its
@@ -117,12 +155,12 @@ check_post_route_not_404 http://127.0.0.1:8888/v1/audio/transcriptions "Host Gat
 assert_loopback_listener() {
   local port="$1"
   local label="$2"
-  local allowed_bridge_host="${3:-}"
+  local id="$3" allowed_bridge_host="${4:-}"
   local listeners
-  listeners="$(ss -lntp 2>/dev/null | awk -v p=":${port}" '$4 ~ p {print $4}' || true)"
+  listeners="$(ss -lntp 2>/dev/null | awk -v p=":${port}$" '$4 ~ p {print $4}' || true)"
   if [[ -z "$listeners" ]]; then
     echo "FAIL: $label is not listening on port $port"
-    fail=1
+    record_check "$id" failed "Run ai status and check whether the service is running."
     return
   fi
   local line
@@ -135,66 +173,79 @@ assert_loopback_listener() {
       continue
     fi
     echo "FAIL: $label listens on an unapproved address: $line"
-    fail=1
+    record_check "$id" failed "Review the listener bindings in the network configuration."
     return
   done <<<"$listeners"
   echo "OK: $label approved binding"
+  record_check "$id" passed
 }
 
 docker_bridge_host="$(ip -4 -o addr show docker0 2>/dev/null | awk '{split($4, addr, "/"); print addr[1]; exit}' || true)"
-assert_loopback_listener 4000 "LiteLLM Gateway"
-assert_loopback_listener 8888 "Host Gateway" "$docker_bridge_host"
-assert_loopback_listener 8890 "UI Gateway"
+assert_loopback_listener 4000 "LiteLLM Gateway" litellm_binding
+assert_loopback_listener 8888 "Host Gateway" host_gateway_binding "$docker_bridge_host"
+assert_loopback_listener 8890 "UI Gateway" ui_gateway_binding
+
+check_runtime() {
+  if check_url "$1" "$2" active_runtime "Run ai status and check the active model service logs."; then
+    runtime_ready=1
+  fi
+}
 
 case "$active_profile" in
   general)
-    check_url http://127.0.0.1:8082/v1/models "General Model Server" && runtime_ready=1
+    check_runtime http://127.0.0.1:8082/v1/models "General Model Server"
     ;;
-  coder) check_url http://127.0.0.1:8083/v1/models "Coder Model Server" && runtime_ready=1 ;;
-  reasoning) check_url http://127.0.0.1:8084/v1/models "Reasoning Model Server" && runtime_ready=1 ;;
-  vision) check_url http://127.0.0.1:8085/v1/models "Vision Model Server" && runtime_ready=1 ;;
-  ornith) check_url http://127.0.0.1:8086/v1/models "Ornith Model Server" && runtime_ready=1 ;;
-  qwen38) check_url http://127.0.0.1:8087/v1/models "Qwen3.8 Model Server" && runtime_ready=1 ;;
-  longwriter) check_url http://127.0.0.1:8088/v1/models "LongWriter Model Server" && runtime_ready=1 ;;
+  coder) check_runtime http://127.0.0.1:8083/v1/models "Coder Model Server" ;;
+  reasoning) check_runtime http://127.0.0.1:8084/v1/models "Reasoning Model Server" ;;
+  vision) check_runtime http://127.0.0.1:8085/v1/models "Vision Model Server" ;;
+  ornith) check_runtime http://127.0.0.1:8086/v1/models "Ornith Model Server" ;;
+  qwen38) check_runtime http://127.0.0.1:8087/v1/models "Qwen3.8 Model Server" ;;
+  longwriter) check_runtime http://127.0.0.1:8088/v1/models "LongWriter Model Server" ;;
   "")
-    if [[ "$runtime_mode" == "cpu_fallback" ]] \
-      && check_url http://127.0.0.1:8089/v1/models "Bounded CPU Chat Model Server"; then
-      runtime_ready=1
-    elif [[ "$runtime_mode" == "cpu_fallback" ]]; then
-      echo "FAIL: active CPU runtime is not management-ready; no public generation attempted"
+    if [[ "$runtime_mode" == "cpu_fallback" ]]; then
+      check_runtime http://127.0.0.1:8089/v1/models "Bounded CPU Chat Model Server"
+    else
+      record_check active_runtime skipped "Start a supported chat profile."
     fi
     ;;
-  comfyui-experimental) check_url http://127.0.0.1:8188/system_stats "ComfyUI Media Server" ;;
+  comfyui-experimental)
+    check_url http://127.0.0.1:8188/system_stats "ComfyUI Media Server" active_runtime \
+      "Run ai status and check the ComfyUI service logs." || true
+    ;;
   *)
     echo "FAIL: unknown active profile '$active_profile'"
-    fail=1
+    record_check active_runtime skipped "Start a supported chat profile."
     ;;
 esac
 
 if [[ -n "${chat_model:-}" && "$runtime_ready" == 1 ]]; then
   master_key="$(ai_master_key)"
-  if ! ai_chat_generation_canary \
+  if ai_chat_generation_canary \
     "http://127.0.0.1:4000/v1/chat/completions" \
     "$chat_model" "$master_key" "LiteLLM public API" 2 45 true \
     "$chat_max_tokens" false "$chat_reasoning_effort"; then
-    fail=1
+    record_check public_chat passed
+  else
+    record_check public_chat failed "Run ai verify and check the LiteLLM key and active model logs."
     PYTHONPATH="$ROOT" python3 "$ROOT/scripts/lib/hardware_detect.py" detect --json \
       | python3 -c 'import json,sys; report=json.load(sys.stdin); print("Current WSL GPU visibility: " + report["runtime_gpu"]["message"] + " (status=" + report["runtime_gpu"]["status"] + ").")' \
       || true
   fi
   unset master_key
-elif [[ -n "${chat_model:-}" ]]; then
-  echo "FAIL: no already-ready model runtime; verify will not launch an extra GPU or CPU service"
-  fail=1
+else
+  echo "SKIP: no already-ready chat model runtime for the public generation check"
+  record_check public_chat skipped "Resolve the chat profile and active runtime checks."
 fi
 
-docker exec -i ai-station-tika sh -lc 'tesseract --list-langs | grep -q fas' \
-  && echo "OK: Persian OCR language pack" \
-  || { echo "FAIL: Persian OCR language pack"; fail=1; }
+if docker exec -i ai-station-tika sh -lc 'tesseract --list-langs | grep -qx fas'; then
+  echo "OK: Persian OCR language pack"
+  record_check persian_ocr passed
+else
+  echo "FAIL: Persian OCR language pack"
+  record_check persian_ocr failed "Run ai logs tika and verify the configured image has the fas language pack."
+fi
 
-docker exec -e HF_HUB_OFFLINE=1 -i ai-station-open-webui-1 python - <<'PY' \
-  && echo "OK: local Whisper large-v3" \
-  || { echo "FAIL: local Whisper large-v3"; exit 1; }
+if docker exec -e HF_HUB_OFFLINE=1 -i ai-station-open-webui-1 python - <<'PY'
 from faster_whisper import WhisperModel
 WhisperModel(
     "/app/backend/data/cache/whisper/models/faster-whisper-large-v3",
@@ -203,12 +254,21 @@ WhisperModel(
     local_files_only=True,
 )
 PY
+then
+  echo "OK: local Whisper large-v3"
+  record_check whisper passed
+else
+  echo "FAIL: local Whisper large-v3"
+  record_check whisper failed "Run ai logs webui and check the local Whisper large-v3 cache."
+fi
 
 if docker network inspect ai-platform >/dev/null 2>&1; then
   echo "OK: ai-platform network"
+  record_check docker_network passed
 else
   echo "FAIL: ai-platform network missing"
-  fail=1
+  record_check docker_network failed "Check docker info, then run ai status."
 fi
 
+finished=1
 exit "$fail"

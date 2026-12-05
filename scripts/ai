@@ -41,7 +41,7 @@ Usage:
   ai logs [gateway|general|coder|reasoning|vision|ornith|qwen38|longwriter|embedder|webui|n8n]
   ai logs snapshot [all|gateway|webui|tika|general]
   ai gateway url
-  ai verify [--stability [seconds]]
+  ai verify [--json | --stability [seconds]]
   ai backup
   ai restore --dry-run [--id YYYYMMDD-HHMMSS]
   ai retention status|enable|disable|apply [--ttl-days N] [--dry-run]
@@ -858,11 +858,19 @@ source "$ROOT/scripts/lib/ai-searxng.sh"
 source "$ROOT/scripts/lib/ai-ops.sh"
 
 cmd_verify() {
+  if [[ "${1:-}" == "--json" && "$#" == 1 ]]; then
+    "$ROOT/scripts/verify.sh" --json
+    return
+  fi
   ai_ensure_docker || true
   if [[ "${1:-}" == "--stability" ]]; then
     shift || true
     "$ROOT/scripts/verify-startup-stability.sh" "${1:-45}"
     return
+  fi
+  if [[ "$#" != 0 ]]; then
+    echo "Usage: ai verify [--json | --stability [seconds]]" >&2
+    return 2
   fi
   local verify_status=0
   if "$ROOT/scripts/verify.sh"; then

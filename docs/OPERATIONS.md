@@ -27,8 +27,16 @@ ai graphify view
 ai n8n start
 ai output show
 ai verify
+ai verify --json
 ai verify --stability 45
 ~~~
+
+`ai verify --json` emits a versioned report with an overall `ok` value
+and stable check IDs. Each check has a `status` of `passed`, `failed`,
+or `skipped`, plus a `next_step` when action is needed. A failed
+verification exits nonzero. The JSON mode probes the running station
+without starting Docker or activating a model. Use `ai verify` for the
+human-readable service details.
 
 Windows Desktop and Manager call this same `scripts/ai` entrypoint.
 Application projects must call:
