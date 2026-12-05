@@ -15,6 +15,47 @@ import model_provider_contract as contract
 
 
 class ModelProviderContractTests(unittest.TestCase):
+    def test_core_manifest_covers_default_start_routes_without_model_downloads(self) -> None:
+        sources = contract.load_sources(ROOT)
+        manifest = sources["manifest"]
+        registry = sources["registry"]["models"]
+        expected = {
+            registry[name]["manifest_id"]
+            for name in ("local-general", "local-embedding", "local-reranker")
+        }
+
+        general_mmproj = registry["local-general"]["mmproj"]
+        projector = next(
+            item
+            for item in manifest["models"]
+            if item["destination"] == f"models/{general_mmproj}"
+        )
+        expected.add(projector["id"])
+
+        asr_provider = sources["providers"]["providers"]["llama-cpp-asr"]
+        self.assertIn("speech_to_text", asr_provider["capabilities"])
+        expected.update(
+            item["id"]
+            for item in manifest["models"]
+            if item["role"] in {"speech_to_text", "speech_to_text_mmproj"}
+        )
+
+        core = {item["id"] for item in manifest["models"] if "core" in item["profiles"]}
+        all_models = {item["id"] for item in manifest["models"] if "all" in item["profiles"]}
+        required = {
+            item["id"]
+            for item in manifest["models"]
+            if item.get("required_for_runtime") is True
+        }
+
+        self.assertEqual(core, expected)
+        self.assertTrue(core <= all_models)
+        self.assertTrue(core <= required)
+        self.assertEqual(
+            sum(item["size_bytes"] for item in manifest["models"] if item["id"] in core),
+            27_895_296_096,
+        )
+
     def test_matrix_is_clean_and_preserves_intentional_aliases(self) -> None:
         sources = contract.load_sources(ROOT)
         self.assertEqual(contract.validate(sources), [])

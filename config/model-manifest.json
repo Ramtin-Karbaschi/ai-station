@@ -24,10 +24,11 @@
       "filename": "Qwen3.8-27B-UD-Q4_K_M.gguf",
       "id": "qwen38-27b-q4",
       "profiles": [
+        "core",
         "all"
       ],
       "repo_id": "unsloth/Qwen3.8-27B-GGUF",
-      "required_for_runtime": false,
+      "required_for_runtime": true,
       "revision": "4ca720788d1e01f1bff70c033e0d0028fd02e502",
       "revision_is_immutable": true,
       "role": "general_reasoning",
@@ -40,10 +41,11 @@
       "filename": "mmproj-F16.gguf",
       "id": "qwen38-27b-mmproj-f16",
       "profiles": [
+        "core",
         "all"
       ],
       "repo_id": "unsloth/Qwen3.8-27B-GGUF",
-      "required_for_runtime": false,
+      "required_for_runtime": true,
       "revision": "4ca720788d1e01f1bff70c033e0d0028fd02e502",
       "revision_is_immutable": true,
       "role": "vision_mmproj",
@@ -317,10 +319,11 @@
       "filename": "Qwen3-ASR-1.7B-Q8_0.gguf",
       "id": "asr-qwen3-1.7b-q8",
       "profiles": [
+        "core",
         "all"
       ],
       "repo_id": "ggml-org/Qwen3-ASR-1.7B-GGUF",
-      "required_for_runtime": false,
+      "required_for_runtime": true,
       "revision": "36a678687ba7d07a74ca70ccb0e36902e005fb80",
       "revision_is_immutable": true,
       "role": "speech_to_text",
@@ -332,10 +335,11 @@
       "filename": "mmproj-Qwen3-ASR-1.7B-Q8_0.gguf",
       "id": "asr-qwen3-1.7b-mmproj-q8",
       "profiles": [
+        "core",
         "all"
       ],
       "repo_id": "ggml-org/Qwen3-ASR-1.7B-GGUF",
-      "required_for_runtime": false,
+      "required_for_runtime": true,
       "revision": "36a678687ba7d07a74ca70ccb0e36902e005fb80",
       "revision_is_immutable": true,
       "role": "speech_to_text_mmproj",
@@ -1083,7 +1087,7 @@
       "description": "Complete model pack including coding, reasoning, vision, and reranking models."
     },
     "core": {
-      "description": "Required runtime models: general reasoning and embedding."
+      "description": "Default station start models: general chat, vision projector, embedding, reranker, and speech recognition."
     },
     "experimental-comfyui": {
       "description": "Retained ComfyUI MiniMax Music3/H3 and FLUX.2-dev still-image packs. Never experimental. Never delete. GPU-exclusive overlay; start with ai provider start comfyui-media-experimental (ADR-015, ADR-018)."

@@ -47,7 +47,7 @@ source is named. At most one heavy GPU profile runs at a time.
 |---|---|---:|---|
 | `qwen38-27b-q4` | Shared general / reasoning / vision base | 15.33 | 2026-08-23 LiteLLM `:4000`: identity 1.29 s, JSON 2.845 s (`max_tokens=256`, thinking on), tools 3.247 s (pass). |
 | `ornith-1.5-35b-q4` | OpenCode default / agentic coding | 20.22 | 2026-08-23 LiteLLM `:4000`: identity 0.941 s, JSON 0.568 s, tools 0.893 s (pass). |
-| `qwen38-27b-mmproj-f16` | Qwen3.8 vision projector | 0.86 | Required with `qwen38-27b-q4`. Combined Qwen3.8 pack **16.19 GiB**. |
+| `qwen38-27b-mmproj-f16` | Qwen3.8 vision projector | 0.86 | Required with `qwen38-27b-q4`. Combined Qwen3.8 weights are **16.20 GiB**. |
 | `longwriter-zero-32b-q4` | Retained long-form writing | 18.49 | Q4_K_M chosen after Q8_0 failed (~2.7 tok/s). Selection smoke: 5.696 s / 22.47 tok/s. Checked-in 2026-08-23 JSON: 164.0 s / 0.78 tok/s under disk contention. |
 | `embedding-qwen3-8b-q4_k_m` | Retrieval embeddings | 4.36 | CPU on `:8090` (ADR-022); upgraded to Qwen3 8B Q4_K_M for stronger multilingual retrieval. |
 | `reranker-qwen3-4b-q6_k` | Hybrid RAG rerank | 3.08 | CPU on `:8091`; official Qwen conversion via llama.cpp `4fc4ec55` then Q6_K (ADR-024). |
@@ -94,7 +94,7 @@ Studio 2026 additions are not production until a local smoke exists (ADR-028):
 
 | Pack | Size (GiB) |
 |---|---:|
-| Core (`general` + embedding) | 15.93 |
+| Core (general + retrieval + ASR) | 25.98 |
 | Other chat/vision/rerank GGUFs | 40.17 |
 | Retained chat (Ornith + Qwen3.8 + LongWriter) | 54.91 |
 | ComfyUI MiniMax Music 3 | 11.10 |
@@ -150,10 +150,14 @@ Each model entry contains:
 
 ### Core
 
-Default operational models:
+Files required for the default station start:
 
-- Qwen3.8 27B shared general/reasoning GGUF;
-- Qwen3 Embedding 8B Q4_K_M.
+- Qwen3.8 27B shared general/reasoning GGUF and vision projector;
+- Qwen3 Embedding 8B Q4_K_M and Qwen3 Reranker 4B Q6_K;
+- Qwen3-ASR 1.7B Q8 and its audio projector.
+
+The six files total **25.98 GiB** by manifest byte sizes. The model profile is
+the source for both installer provisioning and `make models-core`.
 
 ~~~bash
 ./scripts/provision-models.sh --profile core
@@ -170,7 +174,7 @@ Q4, and ComfyUI MiniMax Music 3 / MiniMax H3 / FLUX.2.
 - Ornith-1.5 35B Q4 (default coding profile);
 - Qwen3.8 27B UD-Q4_K_M + mmproj (shared general, reasoning, and vision profile);
 - LongWriter-Zero 32B Q4_K_M (retained long-form / RL writing; does not replace general);
-- Qwen3 Reranker 4B Q6_K (CPU; started with `ai start` for hybrid RAG).
+- Qwen3 Reranker 4B Q6_K (CPU; part of Core for hybrid RAG).
 
 ~~~bash
 ./scripts/provision-models.sh --profile all

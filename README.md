@@ -156,49 +156,54 @@ Application code and persistent data stay separated:
 
 ## Download & install
 
-### Ready commands
+Start with the install pack attached to the [latest GitHub Release](https://github.com/Ramtin-Karbaschi/ai-station/releases/latest).
+Use the exact release tag for both the ZIP and its adjacent `SHA256SUMS`, and
+verify the checksum before extracting or running anything. The pack pins its
+bootstrap to that release tag; the installation guide has copyable PowerShell
+and Ubuntu/WSL verification commands and expected output.
 
-**Windows 11** (PowerShell, after NVIDIA + WSL2 + Docker Desktop are working):
+The supported first-run hosts are Ubuntu-class Linux with NVIDIA, or Windows 11
+with Ubuntu on WSL2, Docker Desktop WSL integration, and the NVIDIA Windows
+driver. In both cases `nvidia-smi` must work in the Linux/WSL environment.
 
-~~~powershell
-irm https://raw.githubusercontent.com/Ramtin-Karbaschi/ai-station/main/install/windows/Install-AIStation.ps1 | iex
-~~~
-
-**Linux** (Ubuntu-class + NVIDIA + Docker):
-
-~~~bash
-curl -fsSL https://raw.githubusercontent.com/Ramtin-Karbaschi/ai-station/main/install/linux/install-ai-station.sh | bash
-~~~
-
-**Or download the install pack** from
-[Releases](https://github.com/Ramtin-Karbaschi/ai-station/releases/latest)
-(`ai-station-install-pack.zip`), extract it, then run the script for your OS
-under `install/windows` or `install/linux`.
-
-Pack contents and notes: [`install/README.md`](install/README.md) ·
-full host and upgrade detail: [`docs/INSTALLATION.md`](docs/INSTALLATION.md)
+Pack contents: [`install/README.md`](install/README.md) ·
+release verification, model downloads, and first chat: [Installation guide](docs/INSTALLATION.md)
 
 ## Quick start
 
-After Docker and the NVIDIA driver work, install the station, then choose a
-model that fits this GPU. That is the only hardware decision.
+After Docker and NVIDIA work, download and verify the release pack as described
+in the [installation guide](docs/INSTALLATION.md#verify-the-release-install-pack).
+Check the package's first-install status before running its bootstrap.
 
 ### Linux
 
 ~~~bash
-git clone https://github.com/Ramtin-Karbaschi/ai-station.git
-cd ai-station
-./scripts/install.sh --validate-only
-sudo ./scripts/install.sh
-ai models catalog
-make models-core
+ai status
+ai verify
 ~~~
+
+The installer provisions the current core model set before its first start.
+The weights total 25.98 GiB: Qwen3.8 27B plus its projector (16.20 GiB),
+embedding and reranker (7.43 GiB), and Qwen3-ASR plus its projector (2.35 GiB).
+Download-cache overhead is additional; preflight requires at least 80 GiB free.
+The published `v2026.12.04` pack requires an already provisioned environment.
+See the [first-install status](docs/INSTALLATION.md#first-install-status).
+
+`ai verify` sends a bounded authenticated chat canary through LiteLLM. A
+successful first-run check includes:
+
+~~~text
+OK: LiteLLM public API generated a non-empty chat completion
+~~~
+
+The [synthetic Persian scan benchmark](benchmarks/PERSIAN_SCAN.md) shows how
+to measure OCR, local retrieval, answer accuracy, and page citations.
 
 ### Windows 11 + WSL2
 
-~~~powershell
-irm https://raw.githubusercontent.com/Ramtin-Karbaschi/ai-station/main/install/windows/Install-AIStation.ps1 | iex
-~~~
+Download and verify the release pack in PowerShell, then run
+`install/windows/Install-AIStation.ps1` from the extracted pack. Open the
+Ubuntu WSL terminal and run the model and first-chat commands above.
 
 Use `AI Station/AI Station Manager.cmd` for start/stop, catalog, add, and
 remove. Model bytes stay in WSL under `/srv/ai-station`.
@@ -221,8 +226,8 @@ application size excluding weights: [Models](docs/MODELS.md).
 
 | Profile | Roles | Purpose |
 |---|---|---|
-| `core` | General + embedding | Default operation |
-| `all` | Core + coder + ornith + qwen38 + longwriter + reasoning + vision + reranker | Full workstation pack |
+| `core` | General chat + projector, embedding, reranker, ASR | Default station start |
+| `all` | Core + coder + ornith + qwen38 + longwriter + reasoning + vision | Full workstation pack |
 
 ~~~bash
 ./scripts/provision-models.sh --profile core

@@ -89,6 +89,101 @@ vmIdleTimeout=-1
 idempotently. After editing `.wslconfig`, run `wsl --shutdown` once from
 PowerShell, then start AI Station again.
 
+## Verify the release install pack
+
+Use the install pack attached to the [latest published release](https://github.com/Ramtin-Karbaschi/ai-station/releases/latest).
+At this writing, the latest tag is `v2026.12.04`. Copy the exact tag shown on
+that page into the commands below, then download both the ZIP and its adjacent
+`SHA256SUMS` from that same tag. Do not fetch each file through a separate
+`latest/download` URL: pinning one tag ensures both files come from one release.
+
+The checksum check is read-only. Do not extract or run the pack unless it passes.
+
+### Windows PowerShell
+
+~~~powershell
+# Confirm the latest tag at Releases/latest, then keep this tag for both files.
+$Tag = 'v2026.12.04'
+$Release = "https://github.com/Ramtin-Karbaschi/ai-station/releases/download/$Tag"
+$Work = Join-Path (Get-Location) "ai-station-release-$Tag"
+New-Item -ItemType Directory -Force -Path $Work | Out-Null
+Set-Location -LiteralPath $Work
+
+Invoke-WebRequest -UseBasicParsing -Uri "$Release/ai-station-install-pack.zip" -OutFile .\ai-station-install-pack.zip
+Invoke-WebRequest -UseBasicParsing -Uri "$Release/SHA256SUMS" -OutFile .\SHA256SUMS
+
+$Entries = @(Get-Content -LiteralPath .\SHA256SUMS | Where-Object {
+    $_ -match '^\s*[0-9a-fA-F]{64}\s+\*?ai-station-install-pack\.zip$'
+})
+if ($Entries.Count -ne 1) { throw 'SHA256SUMS must contain one entry for the install pack.' }
+$Expected = ($Entries[0].Trim() -split '\s+')[0].ToUpperInvariant()
+$Actual = (Get-FileHash -LiteralPath .\ai-station-install-pack.zip -Algorithm SHA256).Hash
+if ($Actual -ne $Expected) { throw 'Checksum mismatch. Do not extract or run this pack.' }
+Write-Output "ai-station-install-pack.zip: OK (SHA-256 $Actual)"
+~~~
+
+Expected for the current release:
+
+~~~text
+ai-station-install-pack.zip: OK (SHA-256 2A14BA86954FFD3FFDE489E2A249E8C3F79129B8FEADDB94BCF2F712983B03BC)
+~~~
+
+After the check passes, extract and run the Windows bootstrap from the pack:
+
+~~~powershell
+Expand-Archive -LiteralPath .\ai-station-install-pack.zip -DestinationPath .\verified
+Set-Location .\verified\ai-station-install-pack\install
+Set-ExecutionPolicy -Scope Process Bypass
+.\windows\Install-AIStation.ps1
+~~~
+
+The execution-policy change applies only to the current PowerShell process.
+The bootstrap installs the release tag embedded in the verified pack.
+
+### Ubuntu or Ubuntu on WSL2
+
+~~~bash
+set -eu
+release_tag=v2026.12.04  # Confirm the latest tag at Releases/latest.
+release="https://github.com/Ramtin-Karbaschi/ai-station/releases/download/${release_tag}"
+work="ai-station-release-${release_tag}"
+mkdir -p "$work"
+cd "$work"
+
+curl --fail --location --show-error --silent \
+  "$release/ai-station-install-pack.zip" -o ai-station-install-pack.zip
+curl --fail --location --show-error --silent \
+  "$release/SHA256SUMS" -o SHA256SUMS
+sha256sum --check SHA256SUMS
+~~~
+
+Expected output for the current release:
+
+~~~text
+ai-station-install-pack.zip: OK
+~~~
+
+Only after that succeeds, extract the pack and run its Linux bootstrap:
+
+~~~bash
+python3 -m zipfile -e ai-station-install-pack.zip verified
+cd verified/ai-station-install-pack/install
+bash linux/install-ai-station.sh
+~~~
+
+The adjacent checksum verifies the ZIP itself. The published `v2026.12.04`
+pack records the tag in `RELEASE_REF`. Packs built by the current pack builder
+also record the source commit and per-file hashes in `RELEASE.json`.
+See the [install pack guide](../install/README.md).
+
+### First-install status
+
+The published `v2026.12.04` pack assumes an already provisioned environment.
+Its installer on an empty data root provisions embeddings and the reranker.
+The default startup additionally requires chat and ASR assets, initialized
+application credentials, and the local Whisper cache. Clean-machine acceptance
+for the development installer is a separate release check.
+
 ## Storage
 
 Preflight requires at least 80 GiB free. The full model profile needs more
@@ -102,27 +197,37 @@ can still run the station; choose a smaller GGUF in [MODELS.md](MODELS.md).
 ### Linux
 
 ~~~bash
-git clone https://github.com/Ramtin-Karbaschi/ai-station.git
-cd ai-station
-./scripts/install.sh --validate-only
-sudo ./scripts/install.sh
+ai status
+ai verify
 ~~~
 
-Then choose models for this machine:
+The release bootstrap provisions the `core` model profile and starts the
+general station. Its six manifest files total 25.98 GiB: Qwen3.8 27B plus its
+projector (16.20 GiB), embedding and reranker (7.43 GiB), and Qwen3-ASR plus
+its projector (2.35 GiB). These are weight sizes; the download cache can need
+additional storage. Preflight requires 80 GiB free. If you prepared the install
+without starting services, provision the same profile with `make models-core`,
+then run `ai start --profile general`.
 
-~~~bash
-ai models catalog
-make models-core
-# or: ai models install <manifest-id>
+The model totals above describe the current development manifest. Check the
+first-install status for the published pack before use.
+
+`ai verify` sends a bounded authenticated chat request through LiteLLM and
+checks that it returns non-empty text without printing the API key. A passing
+run includes:
+
+~~~text
+OK: LiteLLM public API generated a non-empty chat completion
 ~~~
+
+Then open `http://127.0.0.1:3000`; the first Open WebUI user becomes the local
+administrator. Application clients use `http://127.0.0.1:4000/v1`.
 
 ### Windows 11
 
-From PowerShell, after NVIDIA + WSL2 + Docker Desktop work:
-
-~~~powershell
-irm https://raw.githubusercontent.com/Ramtin-Karbaschi/ai-station/main/install/windows/Install-AIStation.ps1 | iex
-~~~
+From PowerShell, verify and run the release-pack bootstrap above. Then open the
+Ubuntu WSL terminal and run `ai status` and `ai verify` as in the Linux quick
+start.
 
 Day-to-day management: `Desktop\AI Station\AI Station Manager.cmd`.
 Open WebUI: `http://127.0.0.1:3000`. Apps: `http://127.0.0.1:4000/v1`.
