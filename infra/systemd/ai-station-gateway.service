@@ -1,7 +1,7 @@
 [Unit]
 Description=AI Station Gateway
 After=docker.service network-online.target
-Requires=docker.service
+Wants=docker.service
 
 [Service]
 Type=simple
@@ -16,7 +16,7 @@ Environment=AI_STATION_GATEWAY_UVICORN=/opt/ai-station/.venvs/gateway/bin/uvicor
 # Keep the API bound to loopback, but mirror it onto Docker's bridge gateway
 # so containers can reach it via host.docker.internal without exposing 0.0.0.0.
 ExecStart=/usr/bin/python3 /opt/ai-station/apps/gateway/host_gateway_runner.py
-Restart=unless-stopped
+Restart=always
 RestartSec=3
 
 [Install]

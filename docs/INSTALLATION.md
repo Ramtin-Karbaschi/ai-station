@@ -56,7 +56,7 @@ The installer does **not** install NVIDIA drivers, WSL, or Docker.
 1. NVIDIA driver with `nvidia-smi` working.
 2. Docker Engine and Compose v2.
 3. NVIDIA Container Toolkit.
-4. Git, Python 3, OpenSSL, curl, rsync, Bash.
+4. Git, Python 3, OpenSSL, curl, rsync, Bash, and systemd.
 
 ~~~bash
 nvidia-smi
@@ -69,13 +69,14 @@ docker compose version
 1. NVIDIA Windows driver.
 2. WSL2 with an Ubuntu distribution.
 3. Docker Desktop with WSL integration.
-4. Confirm the GPU is visible **inside WSL**.
+4. Enable systemd in Ubuntu WSL and confirm the GPU is visible **inside WSL**.
 
 ~~~bash
 wsl.exe --status
 docker version
 docker compose version
 nvidia-smi
+systemctl show --property=Version
 ~~~
 
 Set `%UserProfile%\.wslconfig` so WSL does not idle-stop the stack:

@@ -121,6 +121,13 @@ else
     fail linux "Linux environment is required" "Run preflight inside the supported Ubuntu environment."
 fi
 
+if command -v systemctl >/dev/null 2>&1 && [[ -d /run/systemd/system ]]; then
+    pass systemd "systemd is running"
+else
+    fail systemd "systemd is required for the host gateway services" \
+        "Enable systemd in Ubuntu or WSL, restart the environment, and run preflight again."
+fi
+
 if grep -Eiq \
     '(microsoft|wsl)' \
     /proc/version /proc/sys/kernel/osrelease \

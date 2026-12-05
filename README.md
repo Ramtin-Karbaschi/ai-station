@@ -162,9 +162,9 @@ verify the checksum before extracting or running anything. The pack pins its
 bootstrap to that release tag; the installation guide has copyable PowerShell
 and Ubuntu/WSL verification commands and expected output.
 
-The supported first-run hosts are Ubuntu-class Linux with NVIDIA, or Windows 11
-with Ubuntu on WSL2, Docker Desktop WSL integration, and the NVIDIA Windows
-driver. In both cases `nvidia-smi` must work in the Linux/WSL environment.
+The host requirements are Ubuntu-class Linux with NVIDIA, or Windows 11 with
+Ubuntu on WSL2, Docker Desktop WSL integration, and the NVIDIA Windows driver.
+Both environments need systemd and working `nvidia-smi`.
 
 Pack contents: [`install/README.md`](install/README.md) ·
 release verification, model downloads, and first chat: [Installation guide](docs/INSTALLATION.md)
