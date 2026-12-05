@@ -236,7 +236,7 @@ To make the first request from a shell, use a LiteLLM key authorized for
   read -rsp 'LiteLLM key: ' station_key
   printf '\n'
   printf 'Authorization: Bearer %s\n' "$station_key" |
-    curl --fail --silent --show-error --max-time 60 --header @- \
+    curl --disable --noproxy 127.0.0.1 --fail --silent --show-error --max-time 60 --header @- \
       --header 'Content-Type: application/json' \
       --data '{"model":"Qwen3.8-27B-UD-Q4_K_M","messages":[{"role":"user","content":"Reply with exactly the word OK."}],"reasoning_effort":"low","max_tokens":512,"temperature":0}' \
       http://127.0.0.1:4000/v1/chat/completions |

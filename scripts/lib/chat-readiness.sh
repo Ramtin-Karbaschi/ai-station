@@ -74,12 +74,12 @@ PY
   for ((attempt = 1; attempt <= attempts; attempt++)); do
     if [[ -n "$key" ]]; then
       response_with_code="$(printf 'Authorization: Bearer %s\n' "$key" \
-        | curl --silent --show-error --connect-timeout 5 --max-time "$timeout" \
+        | curl --disable --noproxy 127.0.0.1 --silent --show-error --connect-timeout 5 --max-time "$timeout" \
           --write-out $'\n%{http_code}' --header @- \
           --header 'Content-Type: application/json' --data-binary "$payload" \
           "$endpoint" 2>/dev/null || true)"
     else
-      response_with_code="$(curl --silent --show-error --connect-timeout 5 --max-time "$timeout" \
+      response_with_code="$(curl --disable --noproxy 127.0.0.1 --silent --show-error --connect-timeout 5 --max-time "$timeout" \
         --write-out $'\n%{http_code}' --header 'Content-Type: application/json' \
         --data-binary "$payload" "$endpoint" 2>/dev/null || true)"
     fi
