@@ -27,6 +27,7 @@ CANONICAL_CHAT_MODELS = [
     "Qwen3.8-27B-Vision-UD-Q4_K_M",
     "LongWriter-Zero-32B-Q4_K_M",
 ]
+CANDIDATE_CHAT_MODELS = ["Qwen4-35B-A3B-Q4_K_M"]
 CANONICAL_UTILITY_MODELS = [
     "Qwen3-Embedding-8B-Q4_K_M",
     "Qwen3-Reranker-4B-Q6_K",
@@ -294,7 +295,7 @@ class CatalogContractTests(unittest.TestCase):
         ]
         self.assertEqual(
             public_ids,
-            CANONICAL_CHAT_MODELS + CANONICAL_UTILITY_MODELS,
+            CANONICAL_CHAT_MODELS + CANDIDATE_CHAT_MODELS + CANONICAL_UTILITY_MODELS,
         )
 
         registry_public_names = [
@@ -305,19 +306,20 @@ class CatalogContractTests(unittest.TestCase):
                 "local-reasoning",
                 "local-vision",
                 "local-longwriter",
+                "local-qwen4",
                 "local-embedding",
                 "local-reranker",
             ]
         ]
         self.assertEqual(
             registry_public_names,
-            CANONICAL_CHAT_MODELS + CANONICAL_UTILITY_MODELS,
+            CANONICAL_CHAT_MODELS + CANDIDATE_CHAT_MODELS + CANONICAL_UTILITY_MODELS,
         )
 
         litellm_model_names = [entry["model_name"] for entry in litellm["model_list"]]
         self.assertEqual(
             litellm_model_names,
-            CANONICAL_CHAT_MODELS + CANONICAL_UTILITY_MODELS + CANONICAL_AUDIO_MODELS,
+            CANONICAL_CHAT_MODELS + CANDIDATE_CHAT_MODELS + CANONICAL_UTILITY_MODELS + CANONICAL_AUDIO_MODELS,
         )
 
         self.assertIs(litellm["general_settings"]["cancel_on_disconnect"], True)
@@ -580,7 +582,7 @@ class GatewayContractTests(unittest.IsolatedAsyncioTestCase):
         payload = response.json()
         self.assertEqual(
             [item["id"] for item in payload["data"]],
-            CANONICAL_CHAT_MODELS,
+            CANONICAL_CHAT_MODELS + CANDIDATE_CHAT_MODELS,
         )
         self.assertTrue(
             INVALID_PUBLIC_NAMES.isdisjoint({item["id"] for item in payload["data"]})
@@ -602,7 +604,7 @@ class GatewayContractTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 404)
         detail = response.json()["detail"]
         self.assertEqual(detail["message"], "Unknown model 'thinking-deepseek-r1'.")
-        self.assertEqual(detail["valid_model_names"], CANONICAL_CHAT_MODELS)
+        self.assertEqual(detail["valid_model_names"], CANONICAL_CHAT_MODELS + CANDIDATE_CHAT_MODELS)
 
     async def test_requests_to_different_heavy_models_are_serialized(self) -> None:
         first_release = asyncio.Event()

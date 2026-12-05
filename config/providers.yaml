@@ -256,6 +256,39 @@ providers:
     - nvidia_cuda
     fallback_provider: llama-cpp-general
     lifecycle_command: ai models use qwen38
+  llama-cpp-qwen4:
+    id: llama-cpp-qwen4
+    engine: llama.cpp
+    deployment_type: compose
+    classification: optional_profile
+    experimental: false
+    heavy: true
+    resource_group: gpu-heavy
+    service: llm-qwen4
+    profile: qwen4
+    port: 8094
+    endpoint: http://127.0.0.1:8094/v1
+    health_endpoint: http://127.0.0.1:8094/v1/models
+    metrics_endpoint: null
+    catalog_ids:
+    - qwen4-35b-a3b-q4
+    model_aliases:
+    - local-qwen4
+    capabilities:
+    - chat
+    - tools
+    - vision
+    latency_class: interactive
+    stability_class: candidate
+    minimum_vram_mib: 22000
+    minimum_ram_mib: 16384
+    minimum_storage_mib: 32000
+    kv_cache_mib_per_1k_context: 20
+    default_context: 8192
+    max_context: 8192
+    required_features:
+    - nvidia_cuda
+    lifecycle_command: ai models use qwen4
   llama-cpp-longwriter:
     id: llama-cpp-longwriter
     engine: llama.cpp

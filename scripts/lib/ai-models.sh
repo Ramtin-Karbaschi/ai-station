@@ -12,7 +12,7 @@ Usage:
       --sha256 HEX --size-bytes N [--destination REL] [--confirm]
   ai models add <manifest-id>
   ai models install|verify|remove|restore <manifest-id>
-  ai models use <general|coder|reasoning|vision|ornith|qwen38|longwriter> [--dry-run]
+  ai models use <general|coder|reasoning|vision|ornith|qwen38|qwen4|longwriter> [--dry-run]
   ai models stop
   ai models start-reranker|stop-reranker
 
@@ -259,7 +259,7 @@ cmd_models_active() {
 cmd_models_use() {
   local profile="${1:-}"
   if [[ -z "$profile" ]] || ! ai_is_heavy_profile "$profile"; then
-    echo "Usage: ai models use <general|coder|reasoning|vision|ornith|qwen38|longwriter> [--dry-run]" >&2
+    echo "Usage: ai models use <general|coder|reasoning|vision|ornith|qwen38|qwen4|longwriter> [--dry-run]" >&2
     exit 2
   fi
   shift

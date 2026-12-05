@@ -8,6 +8,7 @@ runtime_policy:
   - vision
   - ornith
   - qwen38
+  - qwen4
   - longwriter
   always_on:
   - embedder
@@ -139,6 +140,24 @@ models:
     manifest_id: qwen38-27b-q4
     note: Optional dense 27B VL+tools profile from Unsloth GGUF of Qwen/Qwen3.8-27B.
       Does not replace general or vision. Switch with ai models use qwen38.
+  local-qwen4:
+    alias: local-qwen4
+    catalog_id: qwen4-35b-a3b-q4
+    public_name: Qwen4-35B-A3B-Q4_K_M
+    role: qwen4
+    kind: vision
+    heavy: true
+    profile: qwen4
+    service: llm-qwen4
+    port: 8094
+    backend_model: ai-station-qwen4
+    runtime: llama-cpp
+    file: qwen4/Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf
+    mmproj: qwen4/mmproj-Qwen4-35B-A3B-Q8_0.gguf
+    context_size: 8192
+    status: candidate
+    manifest_id: qwen4-35b-a3b-q4-shard-1
+    family: qwen
   local-longwriter:
     alias: local-longwriter
     catalog_id: longwriter-zero-32b

@@ -102,7 +102,8 @@ Studio 2026 additions are not production until a local smoke exists (ADR-028):
 | ComfyUI FLUX.2-dev | 30.45 |
 | Speech (Qwen3-ASR 1.7B Q8 + mmproj) | 2.35 |
 | Studio 2026 + OCR (pinned, not all accepted) | 192.66 |
-| **All manifest weights** | **361.62** |
+| Qwen4 candidate pack | 31.21 |
+| **All manifest weights** | **392.83** |
 
 Evidence files: `benchmarks/results/20260823/` (LiteLLM and ComfyUI
 smokes). Hardware planning remains in the table above, not a guarantee
@@ -120,14 +121,10 @@ Model GGUF and safetensors are **not** in Git. They live under
 | Optional local Python virtualenvs (`.venvs/`) | not part of Git | Workstation-only; do not treat as product size. |
 | Digest-pinned Compose images | tens of GiB | Runtime containers, not model weights and not the Git tree. |
 
-Current production-plus-studio manifest total after Qwen3.8/Ornith
-consolidation plus pinned (not yet all locally accepted) studio/ASR/OCR
-weights: **361.62 GiB**.
-
 The official project size **without AI model weights** is the Git
 application: about **1.2 MiB** of tracked source. The current manifest
-weight set is **361.62 GiB** under `/srv/ai-station` and is provisioned
-separately with `ai models install` / `make models-core`.
+weight set totals **392.83 GiB** under `/srv/ai-station` across all
+profiles. Provision Core with `make models-core`.
 
 ## Manifest fields
 
@@ -271,6 +268,28 @@ silently overwritten.
 /srv/ai-station/models/custom
 /srv/ai-station/models/comfyui
 ~~~
+
+## Qwen4 35B A3B candidate
+
+The 31.21 GiB pack contains `qwen4-35b-a3b-q4-shard-1`,
+`qwen4-35b-a3b-q4-shard-2`, `qwen4-35b-a3b-q4-shard-3`, and the
+`qwen4-35b-a3b-mmproj-q8` projector. Install and verify the pack before
+switching:
+
+~~~bash
+./scripts/provision-models.sh --profile qwen4-candidate
+./scripts/verify-models.sh --profile qwen4-candidate
+ai models active
+ai models use qwen4
+~~~
+
+Use `Qwen4-35B-A3B-Q4_K_M` through LiteLLM at
+`http://127.0.0.1:4000/v1`. The candidate runs with an 8192-token context and
+takes the heavy GPU slot while active. Record the previous profile before the
+switch and restore it with `ai models use <previous-profile>` after evaluation
+or if candidate startup fails. Use `ai models stop` if no heavy profile was
+active beforehand. The existing public model defaults and Qwen3.8 files remain
+available.
 
 ## Runtime profile switch
 

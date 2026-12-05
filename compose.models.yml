@@ -319,6 +319,47 @@ services:
       retries: 30
       start_period: 300s
 
+  llm-qwen4:
+    <<: *llama-common
+    image: ghcr.io/ggml-org/llama.cpp@sha256:ff3ec44c3a57184d30690f6873b7f420261c856b52b27bb1ab9e13a7f443c7d7
+    profiles: ["qwen4"]
+    container_name: ai-station-llm-qwen4
+    command:
+      - -m
+      - /models/qwen4/Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf
+      - --mmproj
+      - /models/qwen4/mmproj-Qwen4-35B-A3B-Q8_0.gguf
+      - --no-mmproj-offload
+      - --alias
+      - ai-station-qwen4
+      - --jinja
+      - --reasoning
+      - "auto"
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8094"
+      - -ngl
+      - "999"
+      - --n-cpu-moe
+      - "${LLM_QWEN4_CPU_MOE_LAYERS:-10}"
+      - -c
+      - "8192"
+      - --parallel
+      - "1"
+      - --flash-attn
+      - "on"
+      - --lazy-mode
+      - "auto"
+    ports:
+      - "127.0.0.1:8094:8094"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8094/v1/models >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 30
+      start_period: 300s
+
   llm-longwriter:
     <<: *llama-common
     profiles: ["longwriter"]

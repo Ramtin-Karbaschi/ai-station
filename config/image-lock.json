@@ -38,6 +38,15 @@
       "locked_image": "ghcr.io/ggml-org/llama.cpp@sha256:13f61752307fc4b96c8607a1bc03f977a2a27a4372d194f2aead83d60b964289",
       "source_type": "registry"
     },
+    "llm-qwen4": {
+      "build": null,
+      "configured_image": "ghcr.io/ggml-org/llama.cpp@sha256:ff3ec44c3a57184d30690f6873b7f420261c856b52b27bb1ab9e13a7f443c7d7",
+      "container_id": null,
+      "current_image_id": null,
+      "lock_policy": "digest",
+      "locked_image": "ghcr.io/ggml-org/llama.cpp@sha256:ff3ec44c3a57184d30690f6873b7f420261c856b52b27bb1ab9e13a7f443c7d7",
+      "source_type": "registry"
+    },
     "n8n": {
       "build": null,
       "configured_image": "docker.n8n.io/n8nio/n8n:2.35.6",

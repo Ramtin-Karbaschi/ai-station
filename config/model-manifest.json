@@ -4,6 +4,66 @@
   "generated_at": "2026-07-23T19:09:42.107102+00:00",
   "models": [
     {
+      "destination": "models/qwen4/Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",
+      "filename": "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",
+      "id": "qwen4-35b-a3b-q4-shard-1",
+      "profiles": [
+        "qwen4-candidate"
+      ],
+      "repo_id": "ggml-org/Qwen4-35B-A3B-GGUF",
+      "required_for_runtime": false,
+      "revision": "06c1bf24df22f0045948928730f4ac8169a81f30",
+      "revision_is_immutable": true,
+      "role": "candidate_qwen4",
+      "sha256": "3541f3a49fa532033534566924d059f408365636fb0bb7e43743e3a1868e972c",
+      "size_bytes": 10948032
+    },
+    {
+      "destination": "models/qwen4/Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf",
+      "filename": "Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf",
+      "id": "qwen4-35b-a3b-q4-shard-2",
+      "profiles": [
+        "qwen4-candidate"
+      ],
+      "repo_id": "ggml-org/Qwen4-35B-A3B-GGUF",
+      "required_for_runtime": false,
+      "revision": "06c1bf24df22f0045948928730f4ac8169a81f30",
+      "revision_is_immutable": true,
+      "role": "candidate_qwen4",
+      "sha256": "5adee87dac6970b651dae0221d822f8ffbe99f3dbd49b9f654c750ae091a0634",
+      "size_bytes": 27989660224
+    },
+    {
+      "destination": "models/qwen4/Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf",
+      "filename": "Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf",
+      "id": "qwen4-35b-a3b-q4-shard-3",
+      "profiles": [
+        "qwen4-candidate"
+      ],
+      "repo_id": "ggml-org/Qwen4-35B-A3B-GGUF",
+      "required_for_runtime": false,
+      "revision": "06c1bf24df22f0045948928730f4ac8169a81f30",
+      "revision_is_immutable": true,
+      "role": "candidate_qwen4",
+      "sha256": "70d8ede707bb6c36bdd91c3d728b76378e61a991177cdcc7b65bee70dde5f5e7",
+      "size_bytes": 4897230240
+    },
+    {
+      "destination": "models/qwen4/mmproj-Qwen4-35B-A3B-Q8_0.gguf",
+      "filename": "mmproj-Qwen4-35B-A3B-Q8_0.gguf",
+      "id": "qwen4-35b-a3b-mmproj-q8",
+      "profiles": [
+        "qwen4-candidate"
+      ],
+      "repo_id": "ggml-org/Qwen4-35B-A3B-GGUF",
+      "required_for_runtime": false,
+      "revision": "06c1bf24df22f0045948928730f4ac8169a81f30",
+      "revision_is_immutable": true,
+      "role": "vision_mmproj",
+      "sha256": "a9a7a9f782a7865bf7df063814d0c7914d4c726979c397f9bcad7bd8a79cc491",
+      "size_bytes": 614194208
+    },
+    {
       "destination": "models/ornith/ornith-1.5-35b-q4_k_m.gguf",
       "filename": "Ornith-1.5-35B-Q4_K_M.gguf",
       "id": "ornith-1.5-35b-q4",
@@ -1094,6 +1154,9 @@
     },
     "legacy-retired": {
       "description": "Superseded local model bytes may still exist on disk until replacement acceptance and deletion evidence are recorded; they are no longer in the production manifest."
+    },
+    "qwen4-candidate": {
+      "description": "Optional Qwen4 35B A3B evaluation pack with all three GGUF shards and its vision projector."
     },
     "studio-2026": {
       "description": "Local AI Studio 2026 additions (Z-Image, Qwen Image, LTX-2.5, ACE-Step, avatar, SeedVR, ThinkSound, Fish S2, Qwen3-TTS, Hunyuan3D, PaddleOCR-VL). Off-by-default. Not retained until local acceptance."

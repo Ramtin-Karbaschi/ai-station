@@ -48,6 +48,16 @@ model_list:
   model_info:
     id: LongWriter-Zero-32B-Q4_K_M
     mode: chat
+- model_name: Qwen4-35B-A3B-Q4_K_M
+  litellm_params:
+    model: openai/Qwen4-35B-A3B-Q4_K_M
+    api_base: http://host.docker.internal:8888/v1
+    api_key: not-needed
+    timeout: 1800
+    max_tokens: 4096
+  model_info:
+    id: Qwen4-35B-A3B-Q4_K_M
+    mode: chat
 - model_name: Qwen3-Embedding-8B-Q4_K_M
   litellm_params:
     model: openai/ai-station-embedding

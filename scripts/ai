@@ -20,9 +20,9 @@ AI Station platform CLI (single day-to-day entrypoint)
 Usage:
   ai status
   ai health
-  ai start [--profile general|coder|reasoning|vision|ornith|qwen38|longwriter]
+  ai start [--profile general|coder|reasoning|vision|ornith|qwen38|qwen4|longwriter]
   ai stop
-  ai restart [--profile general|coder|reasoning|vision|ornith|qwen38|longwriter]
+  ai restart [--profile general|coder|reasoning|vision|ornith|qwen38|qwen4|longwriter]
   ai models list|active|use <profile> [--dry-run]|stop|start-reranker|stop-reranker
   ai models catalog [--json]
   ai models add|install|verify|remove|restore ...
@@ -38,7 +38,7 @@ Usage:
   ai tools start|stop|status|smoke|capabilities
   ai output show|set|open|path media|graphify|export
   ai test [--live] [--endpoint URL] [--model NAME]
-  ai logs [gateway|general|coder|reasoning|vision|ornith|qwen38|longwriter|embedder|webui|n8n]
+  ai logs [gateway|general|coder|reasoning|vision|ornith|qwen38|qwen4|longwriter|embedder|webui|n8n]
   ai logs snapshot [all|gateway|webui|tika|general]
   ai gateway url
   ai verify [--json | --stability [seconds]]
@@ -82,6 +82,7 @@ public_name_for_profile() {
     vision) echo "Qwen3.8-27B-Vision-UD-Q4_K_M" ;;
     ornith) echo "Ornith-1.5-35B-Q4_K_M" ;;
     qwen38) echo "Qwen3.8-27B-UD-Q4_K_M" ;;
+    qwen4) echo "Qwen4-35B-A3B-Q4_K_M" ;;
     longwriter) echo "LongWriter-Zero-32B-Q4_K_M" ;;
     reranker) echo "Qwen3-Reranker-4B-Q6_K" ;;
     comfyui-experimental) echo "ComfyUI media studio" ;;
@@ -97,6 +98,7 @@ public_name_for_model_id() {
     local-vision|Qwen3.8-27B-Vision-UD-Q4_K_M|Qwen3.8-27B-Vision-UD-Q4_K_M) echo "Qwen3.8-27B-Vision-UD-Q4_K_M" ;;
     local-ornith|Ornith-1.5-35B-Q4_K_M|Ornith-1.0-35B-Q4_K_M) echo "Ornith-1.5-35B-Q4_K_M" ;;
     local-qwen38|Qwen3.8-27B-UD-Q4_K_M) echo "Qwen3.8-27B-UD-Q4_K_M" ;;
+    local-qwen4|Qwen4-35B-A3B-Q4_K_M) echo "Qwen4-35B-A3B-Q4_K_M" ;;
     local-longwriter|LongWriter-Zero-32B-Q4_K_M|LongWriter-Zero-32B-Q8_0) echo "LongWriter-Zero-32B-Q4_K_M" ;;
     local-embedding|Qwen3-Embedding-8B-Q4_K_M|Qwen3-Embedding-0.6B-Q8_0) echo "Qwen3-Embedding-8B-Q4_K_M" ;;
     local-reranker|Qwen3-Reranker-4B-Q6_K|Qwen3-Reranker-0.6B-Q8_0) echo "Qwen3-Reranker-4B-Q6_K" ;;
@@ -298,7 +300,7 @@ cmd_start() {
   fi
 
   if ! ai_is_heavy_profile "$profile"; then
-    echo "ERROR: invalid profile '$profile' (general|coder|reasoning|vision|ornith|qwen38|longwriter)" >&2
+    echo "ERROR: invalid profile '$profile' (general|coder|reasoning|vision|ornith|qwen38|qwen4|longwriter)" >&2
     exit 2
   fi
 
@@ -408,8 +410,8 @@ cmd_stop() {
   ai_lifecycle_lock "stop"
   ai_ensure_docker || true
   ai_stop_experimental_gpu_overlays
-  ai_compose --profile general --profile coder --profile reasoning --profile vision --profile ornith --profile qwen38 --profile longwriter --profile reranker --profile n8n \
-    stop llm-general llm-coder llm-reasoning llm-vision llm-ornith llm-qwen38 llm-longwriter reranker n8n sandbox-runner-1 sandbox-api sandbox-certs 2>/dev/null || true
+  ai_compose --profile general --profile coder --profile reasoning --profile vision --profile ornith --profile qwen38 --profile qwen4 --profile longwriter --profile reranker --profile n8n \
+    stop llm-general llm-coder llm-reasoning llm-vision llm-ornith llm-qwen38 llm-qwen4 llm-longwriter reranker n8n sandbox-runner-1 sandbox-api sandbox-certs 2>/dev/null || true
   ai_compose stop open-webui llm-gateway embedder searxng tika redis postgres 2>/dev/null || true
   systemctl stop ai-station-ui-gateway 2>/dev/null || true
   ai_tools_stop
@@ -436,7 +438,7 @@ cmd_restart() {
     profile="$(ai_last_or_default_profile)"
   fi
   if ! ai_is_heavy_profile "$profile"; then
-    echo "ERROR: invalid profile '$profile' (general|coder|reasoning|vision|ornith|qwen38|longwriter)" >&2
+    echo "ERROR: invalid profile '$profile' (general|coder|reasoning|vision|ornith|qwen38|qwen4|longwriter)" >&2
     exit 2
   fi
 
@@ -822,6 +824,7 @@ cmd_logs() {
     vision) ai_compose --profile vision logs -f --tail=200 llm-vision ;;
     ornith) ai_compose --profile ornith logs -f --tail=200 llm-ornith ;;
     qwen38) ai_compose --profile qwen38 logs -f --tail=200 llm-qwen38 ;;
+    qwen4) ai_compose --profile qwen4 logs -f --tail=200 llm-qwen4 ;;
     longwriter) ai_compose --profile longwriter logs -f --tail=200 llm-longwriter ;;
     embedder) ai_compose logs -f --tail=200 embedder ;;
     webui) ai_compose logs -f --tail=200 open-webui ;;

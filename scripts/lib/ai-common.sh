@@ -7,7 +7,7 @@ AI_STATION_DATA="${AI_STATION_DATA:-/srv/ai-station}"
 AI_STATE_DIR="${AI_STATE_DIR:-$AI_STATION_DATA/runtime}"
 AI_ACTIVE_PROFILE_FILE="${AI_ACTIVE_PROFILE_FILE:-$AI_STATE_DIR/active-heavy-profile}"
 
-HEAVY_PROFILES=(general coder reasoning vision ornith qwen38 longwriter)
+HEAVY_PROFILES=(general coder reasoning vision ornith qwen38 qwen4 longwriter)
 OPTIONAL_PROFILES=(reranker asr ocr-vl)
 EXPERIMENTAL_GPU_OVERLAYS=(
   "comfyui-experimental:compose.comfyui.experimental.yaml:comfyui-experimental"
@@ -313,7 +313,7 @@ ai_last_or_default_profile() {
   profile="$(ai_active_heavy_profile 2>/dev/null || true)"
   profile="$(tr -d '[:space:]' <<<"$profile")"
   case "$profile" in
-    general|coder|reasoning|vision|ornith|qwen38|longwriter) printf '%s\n' "$profile" ;;
+    general|coder|reasoning|vision|ornith|qwen38|qwen4|longwriter) printf '%s\n' "$profile" ;;
     *) printf '%s\n' "general" ;;
   esac
 }
@@ -438,6 +438,7 @@ ai_profile_service() {
     vision) echo "llm-vision" ;;
     ornith) echo "llm-ornith" ;;
     qwen38) echo "llm-qwen38" ;;
+    qwen4) echo "llm-qwen4" ;;
     longwriter) echo "llm-longwriter" ;;
     reranker) echo "reranker" ;;
     asr) echo "asr-qwen3" ;;
@@ -455,6 +456,7 @@ ai_profile_port() {
     vision) echo "8085" ;;
     ornith) echo "8086" ;;
     qwen38) echo "8087" ;;
+    qwen4) echo "8094" ;;
     longwriter) echo "8088" ;;
     reranker) echo "8091" ;;
     asr) echo "8092" ;;
@@ -472,6 +474,7 @@ ai_profile_alias() {
     vision) echo "local-vision" ;;
     ornith) echo "local-ornith" ;;
     qwen38) echo "local-qwen38" ;;
+    qwen4) echo "local-qwen4" ;;
     longwriter) echo "local-longwriter" ;;
     reranker) echo "local-reranker" ;;
     asr) echo "local-asr" ;;
