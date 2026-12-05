@@ -34,8 +34,9 @@ python3 benchmarks/runners/evaluate_persian_scan.py \
 
 The runner sends the OCR text and questions to the local LiteLLM API. It ranks
 the two pages by embedding cosine similarity and supplies the top page to the
-chat model. Each question reports the top-page hit, exact numeric answer,
-and whether the cited page matches the reference. Any failed check gives a
+chat model. Each question reports the top-page hit, whether the completion
+ran out of output tokens, the exact-answer match, and the page citation
+match. Any failed check gives a
 nonzero exit code. This benchmark uses direct LiteLLM calls and host
 Tesseract. Use the Open WebUI workflows to evaluate product ingestion.
 

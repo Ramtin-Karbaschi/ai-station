@@ -82,8 +82,8 @@ def retrieve_and_answer(pages: list[str], checks: list[dict], key: str) -> list[
         response = local_request("/v1/chat/completions", {
             "model": CHAT_MODEL,
             "temperature": 0,
-            "reasoning_effort": "none",
-            "max_tokens": 512,
+            "reasoning_effort": "low",
+            "max_tokens": 1024,
             "messages": [
                 {"role": "system", "content": (
                     'Use only the supplied OCR evidence. Respond with JSON {"answer":"...",'
@@ -92,7 +92,8 @@ def retrieve_and_answer(pages: list[str], checks: list[dict], key: str) -> list[
                 {"role": "user", "content": f"Page {page}\n{pages[index]}\n\n{check['question']}"},
             ],
         }, key)
-        content = str(response["choices"][0]["message"].get("content") or "").strip()
+        choice = response["choices"][0]
+        content = str(choice["message"].get("content") or "").strip()
         content = re.sub(r"^\x60{3}(?:json)?\s*|\s*\x60{3}$", "", content)
         try:
             payload = json.loads(content)
@@ -106,6 +107,7 @@ def retrieve_and_answer(pages: list[str], checks: list[dict], key: str) -> list[
             "expected_page": check["page"],
             "retrieved_page": page,
             "retrieval_hit": page == check["page"],
+            "truncated": choice.get("finish_reason") == "length",
             "answer_correct": observed == expected,
             "citation_correct": payload.get("page") == check["page"],
         })
@@ -157,7 +159,8 @@ def main() -> int:
             "embedding_model": EMBEDDING_MODEL, "chat_model": CHAT_MODEL, "checks": rag_checks,
         }
         passed &= all(
-            row["retrieval_hit"] and row["answer_correct"] and row["citation_correct"]
+            row["retrieval_hit"] and not row["truncated"]
+            and row["answer_correct"] and row["citation_correct"]
             for row in rag_checks
         )
     args.output.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
