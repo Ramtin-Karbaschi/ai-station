@@ -226,6 +226,25 @@ OK: LiteLLM public API generated a non-empty chat completion
 Then open `http://127.0.0.1:3000`; the first Open WebUI user becomes the local
 administrator. Application clients use `http://127.0.0.1:4000/v1`.
 
+To make the first request from a shell, use a LiteLLM key authorized for
+`Qwen3.8-27B-UD-Q4_K_M`. The prompt accepts the key without echoing it.
+
+~~~bash
+(
+  set -euo pipefail
+  read -rsp 'LiteLLM key: ' station_key
+  printf '\n'
+  printf 'Authorization: Bearer %s\n' "$station_key" |
+    curl --fail --silent --show-error --max-time 60 --header @- \
+      --header 'Content-Type: application/json' \
+      --data '{"model":"Qwen3.8-27B-UD-Q4_K_M","messages":[{"role":"user","content":"Reply with exactly the word OK."}],"reasoning_effort":"low","max_tokens":512,"temperature":0}' \
+      http://127.0.0.1:4000/v1/chat/completions |
+    python3 -c 'import json, sys; print(json.load(sys.stdin)["choices"][0]["message"]["content"])'
+)
+~~~
+
+The expected response is `OK`.
+
 ### Windows 11
 
 From PowerShell, verify and run the release-pack bootstrap above. Then open the
