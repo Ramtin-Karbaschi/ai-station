@@ -137,7 +137,7 @@ SEARCH_PARSE = """        try:
                 raise Exception('No JSON object found in the response')
 
             response = response[bracket_start:bracket_end]
-            queries = json.loads(response)
+            queries = JSONCodec.loads(response)
             queries = queries.get('queries', [])
         except Exception as e:
             queries = [response]
@@ -179,7 +179,7 @@ SEARCH_FORM = """class SearchForm(BaseModel):
 """
 STATION_SEARCH_FORM = SEARCH_FORM + "    _station_excerpts: bool = PrivateAttr(default=False)\n"
 SEARCH_RESULT_URLS = """        urls = list(dict.fromkeys(urls))
-        log.debug(f'urls: {urls}')
+        log.debug('urls: %s', urls)
 """
 STATION_SEARCH_RESULT_URLS = SEARCH_RESULT_URLS + """        if form_data._station_excerpts:
             urls = urls[:3]
@@ -196,13 +196,13 @@ STATION_SEARCH_LOADED_URLS = """        if form_data._station_excerpts:
                 doc.page_content = select_source_excerpt(doc.page_content, form_data.queries)
 
 """ + SEARCH_LOADED_URLS
-SEARCH_DIRECT_RESULTS = """        if config.BYPASS_WEB_SEARCH_EMBEDDING_AND_RETRIEVAL:
+SEARCH_DIRECT_RESULTS = """        if config['web.search.bypass_embedding_and_retrieval']:
             return {
                 'status': True,
                 'collection_name': None,
 """
 STATION_SEARCH_DIRECT_RESULTS = SEARCH_DIRECT_RESULTS.replace(
-    "if config.", "if form_data._station_excerpts or config."
+    "if config[", "if form_data._station_excerpts or config["
 )
 
 WEB_TOOL_DESCRIPTION = """    Search the public web for information. Best for current events, external references,
@@ -248,7 +248,7 @@ def patch_backend(root):
             (SEARCH_CALL, STATION_SEARCH_CALL),
         ),
         "routers/retrieval.py": (
-            ("from pydantic import BaseModel\n", "from pydantic import BaseModel, PrivateAttr\n"),
+            ("from pydantic import BaseModel, Field\n", "from pydantic import BaseModel, Field, PrivateAttr\n"),
             (SEARCH_FORM, STATION_SEARCH_FORM),
             (SEARCH_RESULT_URLS, STATION_SEARCH_RESULT_URLS),
             (SEARCH_LOADED_URLS, STATION_SEARCH_LOADED_URLS),

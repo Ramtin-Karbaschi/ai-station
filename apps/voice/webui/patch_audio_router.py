@@ -7,7 +7,7 @@ import hashlib
 from pathlib import Path
 
 
-EXPECTED_SHA256 = "3463c67632e4bf415428a1c9d36d31f2863fc6db29d2ff8194d4ef49b9a2ef20"
+EXPECTED_SHA256 = "f22233f795444da1773f07043e478b77f915bde5633580a9f231b4eed864dd40"
 ROUTER_ANCHOR = "            result = await transcribe(request, file_path, metadata, user)\n"
 ROUTER_REPLACEMENT = """            if safe_name == 'recording.wav':
                 from open_webui.utils.station_silence import has_call_speech

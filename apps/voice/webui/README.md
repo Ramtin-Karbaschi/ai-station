@@ -1,8 +1,8 @@
-# Open WebUI spoken hangup patch
+# Open WebUI 0.13.5 image patches
 
-`patch_compiled.py` is a fail-closed build-time patch for the exact installed
-Open WebUI bundle. It does not modify the running container or require a full
-frontend rebuild.
+`patch_compiled.py` and `patch_sso_backend.py` are fail-closed build-time
+patches for the pinned Open WebUI 0.13.5 image. They do not modify a running
+container or require a full frontend rebuild.
 
 Recognized commands are exact standalone transcripts after normalization:
 
@@ -25,18 +25,30 @@ The existing native cleanup (`stopAudioStream`, `stopVideoStream`,
 
 ```bash
 python3 apps/voice/webui/patch_compiled.py \
-  --input /path/to/D4rfk4Lu.js \
-  --output /path/to/D4rfk4Lu.spoken-hangup.js
-node --check /path/to/D4rfk4Lu.spoken-hangup.js
+  --input /path/to/B1EqPYAs.js \
+  --output /path/to/B1EqPYAs.spoken-hangup.js
+node --check /path/to/B1EqPYAs.spoken-hangup.js
 ```
 
-The exact installed revision is
-`ecd48e2f718220a6400ecf49eafd4867a38feb10`. The current CallOverlay chunk is
-`D4rfk4Lu.js`, SHA-256
-`ea3ddfe01c42955d1fbf195234a494b4f50749f35bdcb236c64c15b46c1f5443`.
+The public base image is pinned in `Dockerfile` to
+`ghcr.io/open-webui/open-webui@sha256:e0dc5a8bf5c71cadf339d1e7b9408b357da75fb2854f82cad57a1609fadf2a22`.
+Its CallOverlay chunk is `B1EqPYAs.js`, SHA-256
+`29d6b2a2e76eff38c3bd7602c006459ed8d19c405eeaa06b28da52b81347e31c`.
 The tool verifies this checksum and the expected anchors before writing output.
 It preserves native voice interruption as an explicit user setting; when no preference
 exists, playback interruption remains disabled to prevent assistant audio recapture.
+
+## OIDC callback patch
+
+`patch_sso_backend.py` targets the pinned image's `open_webui/utils/oauth.py`
+(base SHA-256 `526168f363994691c02d35ee19e505d097186add356d3f790c9c7e1e2f9b5e2a`).
+It requires each expected anchor exactly once and parses the result before the
+image build can continue. The callback rejects missing or unmapped Station role
+claims, grants Open WebUI admin only to the configured Station Admin group, and
+never promotes an OAuth user because that account happens to be the only user.
+The local password operator remains independent of OAuth. An audit-write failure
+also denies the callback. Token responses, claims, and exception details are
+removed from OAuth error logs.
 
 No new service or frontend is required. In a derived image build, run the
 patch after frontend assets are produced and replace only the verified chunk

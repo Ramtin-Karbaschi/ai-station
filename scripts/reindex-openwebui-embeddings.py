@@ -113,7 +113,7 @@ def main() -> int:
 
     psql("DROP INDEX IF EXISTS idx_document_chunk_vector;")
     psql("ALTER TABLE document_chunk DROP COLUMN IF EXISTS vector;")
-    # Open WebUI v0.10.2 requires HALFVEC when dim > 2000.
+    # Open WebUI v0.13.5 requires HALFVEC when dim > 2000.
     if live_dim > 2000:
         psql(f"ALTER TABLE document_chunk ADD COLUMN vector halfvec({live_dim});")
     else:

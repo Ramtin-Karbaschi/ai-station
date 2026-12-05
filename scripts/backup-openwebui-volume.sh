@@ -7,7 +7,7 @@ set -Eeuo pipefail
 VOLUME="${1:-${AI_STATION_OPENWEBUI_VOLUME:-ai-station-openwebui-data}}"
 ARCHIVE="${2:?archive output path is required}"
 MANIFEST="${3:?manifest output path is required}"
-IMAGE="${AI_STATION_OPENWEBUI_IMAGE:-ghcr.io/open-webui/open-webui@sha256:a26effeb220e132482bf7e0560b3404843e7bc40d23051144e062960df8df6b0}"
+IMAGE="${AI_STATION_OPENWEBUI_IMAGE:-ghcr.io/open-webui/open-webui@sha256:e0dc5a8bf5c71cadf339d1e7b9408b357da75fb2854f82cad57a1609fadf2a22}"
 HOST_UID="$(id -u)"
 HOST_GID="$(id -g)"
 

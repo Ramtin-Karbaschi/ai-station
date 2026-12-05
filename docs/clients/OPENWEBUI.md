@@ -126,7 +126,7 @@ query  → hybrid BM25 + vectors → CPU Qwen3 Reranker 4B (:8091) → top 3 chu
 
 Do not mix 1024-d or 1536-d rows from retired embedders with 4096-d
 vectors. Rebuild every Knowledge collection after an embedding-width
-change (`scripts/reindex-openwebui-embeddings.py`). Open WebUI v0.10.2
+change (`scripts/reindex-openwebui-embeddings.py`). Open WebUI v0.13.5
 requires `PGVECTOR_USE_HALFVEC=true` above 2000-d. pgvector cannot
 HNSW-index 4096-d halfvec (max 4000), so the reindex script installs a
 sentinel HNSW on `subvector(vector,1,4000)` named

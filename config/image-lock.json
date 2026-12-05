@@ -79,7 +79,7 @@
         "context": "./apps/voice/webui",
         "dockerfile": "Dockerfile"
       },
-      "configured_image": "ai-station/open-webui:0.10.2-voice",
+      "configured_image": "ai-station/open-webui:0.13.5-voice",
       "container_id": null,
       "current_image_id": null,
       "lock_policy": "build",

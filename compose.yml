@@ -194,7 +194,7 @@ services:
       start_period: 90s
 
   open-webui:
-    image: ai-station/open-webui:0.10.2-voice
+    image: ai-station/open-webui:0.13.5-voice
     pull_policy: build
     build:
       context: ./apps/voice/webui
@@ -245,7 +245,7 @@ services:
 
       DATABASE_URL: "${OPENWEBUI_DATABASE_URL}"
       VECTOR_DB: "pgvector"
-      # Open WebUI v0.10.2: dim>2000 requires HALFVEC, then CREATE HNSW.
+      # Open WebUI v0.13.5: dim>2000 requires HALFVEC, then CREATE HNSW.
       # pgvector 0.8 HNSW max is 4000-d for halfvec; 4096 exceeds that.
       # scripts/reindex-openwebui-embeddings.py keeps idx_document_chunk_vector
       # as HNSW on subvector(vector,1,4000) so startup skips CREATE INDEX.

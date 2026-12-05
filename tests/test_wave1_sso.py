@@ -234,11 +234,11 @@ class BackendPatchTests(unittest.TestCase):
     def test_pinned_patch_inserts_guard_audit_and_scrubs_sensitive_logs(self) -> None:
         fixture = """from __future__ import annotations
 def callback_logs():
-    log.error(f'Invalid token response for client_id {client_id}: {token}')
-    log.warning(f'OAuth callback failed, user data is missing: {token}')
+    log.error('Invalid token response for client_id %s: %s', client_id, error_desc)
     log.warning(f'OAuth callback failed, sub is missing: {user_data}')
     log.warning(f'OAuth callback failed, email is missing: {user_data}')
     log.warning(f'OAuth callback failed, e-mail domain is not in the list of allowed domains: {user_data}')
+    log.warning(f'Error fetching GitHub email: {e}')
 class M:
     async def get_user_role(self, user, user_data):
         auth_config = await get_oauth_runtime_config()
@@ -250,6 +250,12 @@ class M:
         if not user and user_count == 0:
             log.debug('First user bootstrap: using default role')
             return auth_config.DEFAULT_USER_ROLE
+        return role
+
+    async def update_user_role_from_oauth(
+        self,
+    ):
+        pass
 
 async def callback_errors(client, request, provider, auth_params):
             try:
@@ -288,6 +294,7 @@ async def callback(self):
         try:
             if auth_config.ENABLE_OAUTH_GROUP_MANAGEMENT:
                 await self.update_user_groups(
+                    request=request,
                     user=user,
                     user_data=user_data,
                     default_permissions=await Config.get('user.permissions'),
@@ -305,8 +312,9 @@ async def callback(self):
         self.assertNotIn("detailed_error", patched)
         self.assertNotIn("exc_info=True", patched)
         self.assertIn("user_count == 0 and station_role != 'admin'", patched)
-        self.assertIn("auth_config.ENABLE_OAUTH_ROLE_MANAGEMENT and getattr(user, 'oauth', None)", patched)
+        self.assertIn("not getattr(user, 'oauth', None)", patched)
         self.assertIn("station_role_from_claim(user_data) == 'admin'", patched)
+        self.assertIn("role = 'admin' if station_role == 'admin' else 'user'", patched)
 
     def test_patch_fails_closed_on_unrecognized_upstream_source(self) -> None:
         with self.assertRaises(ValueError):
