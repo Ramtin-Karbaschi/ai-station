@@ -44,6 +44,7 @@ Usage:
   ai verify [--json | --stability [seconds]]
   ai backup
   ai restore --dry-run [--id YYYYMMDD-HHMMSS]
+  ai restore --rehearse-db --id YYYYMMDD-HHMMSS [--json]
   ai retention status|enable|disable|apply [--ttl-days N] [--dry-run]
   ai alerts [--dry-run]
   ai sso status|configure|probe|disable [--dry-run]

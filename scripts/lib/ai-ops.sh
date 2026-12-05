@@ -6,9 +6,15 @@ ai_ops_python() {
 
 cmd_restore() {
   local flag="${1:-}"
+  if [[ "$flag" == "--rehearse-db" ]]; then
+    shift
+    ai_ops_python "$ROOT/scripts/lib/db_restore_rehearsal.py" "$@"
+    return
+  fi
   if [[ "$flag" != "--dry-run" ]]; then
     echo "ERROR: live restore is not implemented." >&2
     echo "Verify a backup with: ai restore --dry-run [--id YYYYMMDD-HHMMSS]" >&2
+    echo "Exercise PostgreSQL tooling with: ai restore --rehearse-db --id YYYYMMDD-HHMMSS" >&2
     echo "Production restore still needs an explicit operator procedure." >&2
     exit 2
   fi

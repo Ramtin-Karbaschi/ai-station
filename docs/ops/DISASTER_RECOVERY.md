@@ -68,8 +68,22 @@ deleted. For a complete backup it checks the LiteLLM dump and database
 manifest along with the Open WebUI manifest and archive. Older backups that
 predate the second database dump remain eligible for dry-run validation.
 
-The CLI exposes dry-run validation only. Apply a production restore through
-an explicit operator procedure after rehearsing the backup in isolation.
+Apply a production restore through an explicit operator procedure after
+rehearsing the backup in isolation.
+
+### PostgreSQL-only tooling rehearsal
+
+`ai restore --rehearse-db --id <timestamp>` checks the selected backup's
+checksums and PostgreSQL image setting, then tests the locally pinned
+PostgreSQL image with a synthetic database and custom-format dump. The
+container uses Docker's `--network none`, has no published ports or host
+mounts, uses bounded CPU, memory, process count, and elapsed time, and is
+removed only after its random name and ownership labels are verified. The
+tool reads backup dump bytes for SHA-256 verification. The isolated database
+uses synthetic records and an ephemeral credential.
+
+Application recovery, actual backup restoration, and RPO/RTO measurement
+require an application-level drill.
 
 ## Drill
 
