@@ -115,15 +115,16 @@ else
   record_check chat_profile failed "Run ai status, then start a supported chat profile."
 fi
 
-check_url http://127.0.0.1:3000 "Open WebUI" open_webui "Run ai logs webui." || true
-check_url http://127.0.0.1:4000/health/liveliness "LiteLLM Gateway" litellm "Run ai logs gateway." || true
+check_url http://127.0.0.1:3000 "Open WebUI" open_webui "Run ai logs snapshot webui." || true
+check_url http://127.0.0.1:4000/health/liveliness "LiteLLM Gateway" litellm "Run ai logs snapshot gateway." || true
 check_url http://127.0.0.1:8888/health "Host Gateway" host_gateway "Check the host gateway service in ai status." || true
 check_url http://127.0.0.1:8890/health "UI Gateway" ui_gateway "Check the UI gateway service in ai status." || true
-check_url http://127.0.0.1:9998/tika "Apache Tika" tika "Run ai logs tika." || true
+check_url http://127.0.0.1:8892/healthz "Tool Gateway" tool_gateway "Run ai tools status." || true
+check_url http://127.0.0.1:9998/tika "Apache Tika" tika "Run ai logs snapshot tika." || true
 check_url "http://127.0.0.1:8889/search?q=test&format=json" "SearXNG" searxng "Run ai status and check the SearXNG container." || true
-check_url http://127.0.0.1:8090/v1/models "Embedding Server" embedding "Check the embedding service and verify its files with ai models verify." || true
-check_url http://127.0.0.1:8091/v1/models "Reranker Server" reranker "Check the reranker service and verify its files with ai models verify." || true
-check_url http://127.0.0.1:8092/v1/models "Qwen3-ASR" asr "Check the ASR service and verify its files with ai models verify." || true
+check_url http://127.0.0.1:8090/v1/models "Embedding Server" embedding "Run ai models verify embedding-qwen3-8b-q4_k_m." || true
+check_url http://127.0.0.1:8091/v1/models "Reranker Server" reranker "Run ai models verify reranker-qwen3-4b-q6_k." || true
+check_url http://127.0.0.1:8092/v1/models "Qwen3-ASR" asr "Run ai models verify asr-qwen3-1.7b-q8 and ai models verify asr-qwen3-1.7b-mmproj-q8." || true
 check_post_route_not_404 http://127.0.0.1:8888/v1/audio/transcriptions "Host Gateway unified STT route"
 
 # Gateways must stay on loopback. The host gateway may additionally expose its
@@ -161,6 +162,7 @@ docker_bridge_host="$(ip -4 -o addr show docker0 2>/dev/null | awk '{split($4, a
 assert_loopback_listener 4000 "LiteLLM Gateway" litellm_binding
 assert_loopback_listener 8888 "Host Gateway" host_gateway_binding "$docker_bridge_host"
 assert_loopback_listener 8890 "UI Gateway" ui_gateway_binding
+assert_loopback_listener 8892 "Tool Gateway" tool_gateway_binding
 
 check_runtime() {
   if check_url "$1" "$2" active_runtime "Run ai status and check the active model service logs."; then
@@ -219,7 +221,7 @@ if docker exec -i ai-station-tika sh -lc 'tesseract --list-langs | grep -qx fas'
   record_check persian_ocr passed
 else
   echo "FAIL: Persian OCR language pack"
-  record_check persian_ocr failed "Run ai logs tika and verify the configured image has the fas language pack."
+  record_check persian_ocr failed "Run ai logs snapshot tika and verify the configured image has the fas language pack."
 fi
 
 if docker exec -e HF_HUB_OFFLINE=1 -i ai-station-open-webui-1 python - <<'PY'
@@ -236,7 +238,7 @@ then
   record_check whisper passed
 else
   echo "FAIL: local Whisper large-v3"
-  record_check whisper failed "Run ai logs webui and check the local Whisper large-v3 cache."
+  record_check whisper failed "Run ai logs snapshot webui and check the local Whisper large-v3 cache."
 fi
 
 if docker network inspect ai-platform >/dev/null 2>&1; then
