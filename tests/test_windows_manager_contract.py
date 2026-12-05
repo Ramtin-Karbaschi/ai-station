@@ -95,8 +95,7 @@ class WindowsManagerContractTests(unittest.TestCase):
             "http://127.0.0.1:5678",
             "http://127.0.0.1:4174/",
             "http://127.0.0.1:4096",
-            "Qwen3.8-27B-UD-Q4_K_M",
-            "LongWriter-Zero-32B-Q4_K_M",
+            "Run ai models list to see registered public model IDs",
         ):
             self.assertIn(needle, start)
 

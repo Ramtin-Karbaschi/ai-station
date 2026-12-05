@@ -107,7 +107,7 @@ function Show-Menu {
     Write-Host "  10  List runtime models  11  Use general"
     Write-Host "  12  Use coder            13  Use reasoning"
     Write-Host "  14  Use vision           15  Use ornith"
-    Write-Host "  16  Use qwen38           48  Use longwriter"
+    Write-Host "  16  Use a listed profile 48  Use longwriter"
     Write-Host "  47  Stop heavy model"
     Write-Host ""
     Write-Host " Model storage (add / delete bytes)"
@@ -165,7 +165,12 @@ while ($true) {
             "13" { [void](Invoke-AIStation @("models", "use", "reasoning")); Wait-ForEnter }
             "14" { [void](Invoke-AIStation @("models", "use", "vision")); Wait-ForEnter }
             "15" { [void](Invoke-AIStation @("models", "use", "ornith")); Wait-ForEnter }
-            "16" { [void](Invoke-AIStation @("models", "use", "qwen38")); Wait-ForEnter }
+            "16" {
+                [void](Invoke-AIStation @("models", "list"))
+                $profile = Read-SafeId "Runtime profile"
+                if ($profile) { [void](Invoke-AIStation @("models", "use", $profile)) }
+                Wait-ForEnter
+            }
             "17" { [void](Invoke-AIStation @("models", "catalog")); Wait-ForEnter }
             "18" {
                 $modelId = Read-SafeId "Manifest model id"
@@ -213,10 +218,10 @@ while ($true) {
             "23" {
                 $projectId = Read-SafeId "Project id (for example inventory-api)"
                 if ($null -eq $projectId) { Wait-ForEnter; continue }
-                $defaultModels = "Qwen3.8-27B-UD-Q4_K_M,Qwen3-Embedding-8B-Q4_K_M"
-                $models = (Read-Host "Models CSV [$defaultModels]").Trim()
-                if (-not $models) { $models = $defaultModels }
-                if ($models -notmatch '^[A-Za-z0-9._,-]+$') {
+                $models = (Read-Host "Models CSV [station default]").Trim()
+                if (-not $models) {
+                    [void](Invoke-AIStation @("projects", "create", $projectId))
+                } elseif ($models -notmatch '^[A-Za-z0-9._,-]+$') {
                     Write-Host "Invalid model list." -ForegroundColor Yellow
                 } else {
                     [void](Invoke-AIStation @("projects", "create", $projectId, "--models", $models))

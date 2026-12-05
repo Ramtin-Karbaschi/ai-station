@@ -70,7 +70,7 @@ Priorities:
 | GPU path | NVIDIA CUDA through Docker |
 | Main UI | Open WebUI |
 | Application API | LiteLLM `:4000` |
-| Default LLM | Qwen3.8 27B GGUF (llama.cpp); OpenCode default is Ornith 1.5 |
+| Default LLM | Qwen4 35B A3B GGUF (llama.cpp), configurable per installation |
 | Embeddings | Qwen3 Embedding 8B (CPU) |
 | Document extraction | Apache Tika + Persian OCR |
 | Web search | SearXNG |

@@ -67,7 +67,7 @@ Usage:
 Windows Manager / Desktop call this same script (compat verbs accepted):
   model-use, models-list, stop-heavy-models, projects-*, logs-all, ...
 
-Default start profile: last active heavy profile, else general.
+Default start profile: last active heavy profile, then the configured startup profile.
 
 Application endpoint (OpenAI-compatible):
   http://127.0.0.1:4000/v1
@@ -75,35 +75,25 @@ EOF
 }
 
 public_name_for_profile() {
-  case "$1" in
-    general) echo "Qwen3.8-27B-UD-Q4_K_M" ;;
-    coder) echo "Ornith-1.5-35B-Q4_K_M" ;;
-    reasoning) echo "Qwen3.8-27B-Reasoning-UD-Q4_K_M" ;;
-    vision) echo "Qwen3.8-27B-Vision-UD-Q4_K_M" ;;
-    ornith) echo "Ornith-1.5-35B-Q4_K_M" ;;
-    qwen38) echo "Qwen3.8-27B-UD-Q4_K_M" ;;
-    qwen4) echo "Qwen4-35B-A3B-Q4_K_M" ;;
-    longwriter) echo "LongWriter-Zero-32B-Q4_K_M" ;;
-    reranker) echo "Qwen3-Reranker-4B-Q6_K" ;;
-    comfyui-experimental) echo "ComfyUI media studio" ;;
-    *) return 1 ;;
-  esac
-}
+  # Profiles sharing a public route are also represented in the registry.
+  if [[ "$1" == comfyui-experimental ]]; then
+    printf '%s\n' "ComfyUI media studio"
+    return
+  fi
+  python3 - "$ROOT/config/registry/models.yaml" "$1" <<'PY'
+import sys
+from pathlib import Path
 
-public_name_for_model_id() {
-  case "$1" in
-    local-general|Qwen3.8-27B-UD-Q4_K_M|Qwen3.8-27B-UD-Q4_K_M) echo "Qwen3.8-27B-UD-Q4_K_M" ;;
-    local-coder|Ornith-1.5-35B-Q4_K_M|Ornith-1.5-35B-Q4_K_M) echo "Ornith-1.5-35B-Q4_K_M" ;;
-    local-reasoning|Qwen3.8-27B-Reasoning-UD-Q4_K_M|Qwen3.8-27B-Reasoning-UD-Q4_K_M) echo "Qwen3.8-27B-Reasoning-UD-Q4_K_M" ;;
-    local-vision|Qwen3.8-27B-Vision-UD-Q4_K_M|Qwen3.8-27B-Vision-UD-Q4_K_M) echo "Qwen3.8-27B-Vision-UD-Q4_K_M" ;;
-    local-ornith|Ornith-1.5-35B-Q4_K_M|Ornith-1.0-35B-Q4_K_M) echo "Ornith-1.5-35B-Q4_K_M" ;;
-    local-qwen38|Qwen3.8-27B-UD-Q4_K_M) echo "Qwen3.8-27B-UD-Q4_K_M" ;;
-    local-qwen4|Qwen4-35B-A3B-Q4_K_M) echo "Qwen4-35B-A3B-Q4_K_M" ;;
-    local-longwriter|LongWriter-Zero-32B-Q4_K_M|LongWriter-Zero-32B-Q8_0) echo "LongWriter-Zero-32B-Q4_K_M" ;;
-    local-embedding|Qwen3-Embedding-8B-Q4_K_M|Qwen3-Embedding-0.6B-Q8_0) echo "Qwen3-Embedding-8B-Q4_K_M" ;;
-    local-reranker|Qwen3-Reranker-4B-Q6_K|Qwen3-Reranker-0.6B-Q8_0) echo "Qwen3-Reranker-4B-Q6_K" ;;
-    *) echo "$1" ;;
-  esac
+import yaml
+
+registry = yaml.safe_load(Path(sys.argv[1]).read_text(encoding="utf-8"))
+for model in registry["models"].values():
+    if model.get("profile") == sys.argv[2] and model.get("public_name"):
+        print(model["public_name"])
+        break
+else:
+    raise SystemExit(1)
+PY
 }
 
 ai_print_service_directory() {
@@ -542,20 +532,13 @@ Docker network:    ai-platform (external)
 Admin / health:    http://127.0.0.1:4000/health/liveliness
 LiteLLM UI:        http://127.0.0.1:4000/ui
 
-Canonical public model names:
-  Qwen3.8-27B-UD-Q4_K_M
-  Ornith-1.5-35B-Q4_K_M
-  Qwen3.8-27B-Reasoning-UD-Q4_K_M
-  Qwen3.8-27B-Vision-UD-Q4_K_M
-  LongWriter-Zero-32B-Q4_K_M
-  Qwen3-Embedding-8B-Q4_K_M
-  Qwen3-Reranker-4B-Q6_K
+Run ai models list to see registered public model IDs and runtime profiles.
 
 Heavy chat and vision requests go through LiteLLM to the host gateway, which
 auto-switches the matching heavy runtime when needed.
 
 Create a project key:
-  ai projects create <id> --models Qwen3.8-27B-UD-Q4_K_M,Qwen3-Embedding-8B-Q4_K_M
+  ai projects create <id>
 Update an existing key allowlist (does not rotate the secret):
   ai projects update <id> --models Ornith-1.5-35B-Q4_K_M,Qwen3.8-27B-UD-Q4_K_M,Qwen3.8-27B-Reasoning-UD-Q4_K_M
 
@@ -728,7 +711,7 @@ PY
         ai_retry_compose --profile n8n up -d --force-recreate n8n
         ai_wait_url "http://127.0.0.1:5678/healthz" "n8n" 90
         echo "n8n UI: http://127.0.0.1:5678"
-        echo "Instance AI: LiteLLM http://llm-gateway:4000/v1 (Qwen3.8-27B-UD-Q4_K_M)"
+        echo "Instance AI: LiteLLM http://llm-gateway:4000/v1"
         echo "Sandbox: http://sandbox-api:8080 (internal; key is N8N_SANDBOX_SERVICE_API_KEY)"
         ;;
       default|"")
@@ -913,11 +896,12 @@ main() {
     stop-heavy-models) cmd="models"; set -- stop ;;
     projects-list) cmd="projects"; set -- list ;;
     projects-create)
-      local pid="${1:-}" models="${2:-Qwen3.8-27B-UD-Q4_K_M,Qwen3-Embedding-8B-Q4_K_M}"
+      local pid="${1:-}" models="${2:-}"
       shift || true
       shift || true
       cmd="projects"
-      set -- create "$pid" --models "$models" "$@"
+      set -- create "$pid" "$@"
+      if [[ -n "$models" ]]; then set -- "$@" --models "$models"; fi
       ;;
     projects-update)
       local pid="${1:-}" models="${2:-}"

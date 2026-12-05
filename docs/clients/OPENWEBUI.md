@@ -147,6 +147,11 @@ off so large collections cannot consume the 1,048,576-token chat window.
 
 ## Chat length vs context window
 
+The chat picker discovers routes that LiteLLM declares as `mode: chat`.
+The route's `model_name` is its request ID. Set `model_info.display_name`
+to show a different label. Configure `AI_STATION_WEBUI_DEFAULT_MODEL` to
+choose which registered route new chats open with.
+
 Open WebUI default sampling is `function_calling=default`, `num_ctx` 1048576,
 and max_tokens 4096 (`DEFAULT_MODEL_PARAMS` in `compose.yml`).
 
@@ -155,6 +160,13 @@ and max_tokens 4096 (`DEFAULT_MODEL_PARAMS` in `compose.yml`).
 - **4096** is the default **completion** budget.
 - Persistent Open WebUI config is off, so compose env is the source of truth.
 - Long chat history and RAG consume context alongside generated tokens.
+
+## Computer Use
+
+In a chat with a model that supports images and tool calls, open the device menu
+and select your connected Tether device. Use its Desktop or Browser panel and
+the usual tool approval controls. The device selection determines which tools
+are available to that chat.
 
 ## Windows Manager
 

@@ -17,9 +17,39 @@ import yaml
 from fastapi import HTTPException
 
 from apps.gateway.app import main as gateway_main
+from apps.voice.webui.patch_model_discovery import patch_text
 
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+class WebUIModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
+    async def test_discovers_public_ids_and_labels_by_mode(self) -> None:
+        upstream = """async def get_models_request(request=None, url=None, key=None, user=None, config=None):
+    if is_anthropic_url(url):
+        return await get_anthropic_models(url, key, user=user)
+    return await send_get_request(request, f'{url}/models', key, user=user, config=config)
+"""
+        routes = [
+            {"model_name": "custom-text", "model_info": {"mode": "chat", "display_name": "Custom Text"}},
+            {"model_name": "custom-text", "model_info": {"mode": "chat"}},
+            {"model_name": "other-text", "model_info": {"mode": "chat"}},
+            {"model_name": "custom-embedding", "model_info": {"mode": "embedding"}},
+        ]
+        send = AsyncMock(return_value={"data": routes})
+        namespace = {"send_get_request": send, "is_anthropic_url": lambda url: False}
+        exec(patch_text(upstream), namespace)
+        discover = namespace["get_models_request"]
+        response = await discover(url="http://llm-gateway:4000/v1", key="test-key")
+        self.assertEqual(response["data"], [
+            {"id": "custom-text", "name": "Custom Text"},
+            {"id": "other-text", "name": "other-text"},
+        ])
+        self.assertEqual(send.await_args.args[1], "http://llm-gateway:4000/model/info")
+        await discover(url="http://other-provider:8080/v1", key="other-test-key")
+        self.assertEqual(send.await_args.args[1], "http://other-provider:8080/v1/models")
+
+
 CANONICAL_CHAT_MODELS = [
     "Qwen3.8-27B-UD-Q4_K_M",
     "Ornith-1.5-35B-Q4_K_M",
@@ -346,9 +376,7 @@ class CatalogContractTests(unittest.TestCase):
         openai_configs = json.loads(
             compose["services"]["open-webui"]["environment"]["OPENAI_API_CONFIGS"]
         )
-        self.assertEqual(
-            openai_configs["0"]["model_ids"], CANONICAL_CHAT_MODELS + CANDIDATE_CHAT_MODELS
-        )
+        self.assertNotIn("model_ids", openai_configs["0"])
         webui_default = "${AI_STATION_WEBUI_DEFAULT_MODEL:-" + CANDIDATE_CHAT_MODELS[0] + "}"
         self.assertEqual(
             compose["services"]["open-webui"]["environment"]["DEFAULT_MODELS"],
@@ -369,16 +397,8 @@ class CatalogContractTests(unittest.TestCase):
         litellm = yaml.safe_load(
             (ROOT / "config/gateway/litellm.yaml").read_text(encoding="utf-8")
         )
-        compose = yaml.safe_load((ROOT / "compose.yml").read_text(encoding="utf-8"))
         litellm_model_names = {entry["model_name"] for entry in litellm["model_list"]}
         self.assertTrue(INVALID_PUBLIC_NAMES.isdisjoint(litellm_model_names))
-
-        openai_configs = json.loads(
-            compose["services"]["open-webui"]["environment"]["OPENAI_API_CONFIGS"]
-        )
-        self.assertTrue(
-            INVALID_PUBLIC_NAMES.isdisjoint(set(openai_configs["0"]["model_ids"]))
-        )
 
     def test_gateway_service_keeps_loopback_bind_with_bridge_proxy(self) -> None:
         unit = (ROOT / "infra/systemd/ai-station-gateway.service").read_text(
