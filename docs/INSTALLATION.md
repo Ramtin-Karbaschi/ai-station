@@ -126,7 +126,7 @@ Write-Output "ai-station-install-pack.zip: OK (SHA-256 $Actual)"
 Expected for the current release:
 
 ~~~text
-ai-station-install-pack.zip: OK (SHA-256 2A14BA86954FFD3FFDE489E2A249E8C3F79129B8FEADDB94BCF2F712983B03BC)
+ai-station-install-pack.zip: OK (SHA-256 2A14BA86954FFD3FFDE489E2A249E8C3F79129B8FEEADB94BCF2F712983B03BC)
 ~~~
 
 After the check passes, extract and run the Windows bootstrap from the pack:
