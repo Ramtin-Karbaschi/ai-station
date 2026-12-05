@@ -121,9 +121,16 @@ class SearXNGSecretTests(unittest.TestCase):
 
     def test_existing_installer_generates_blank_secret_values_privately(self) -> None:
         installer = (ROOT / "scripts" / "install.sh").read_text(encoding="utf-8")
-        self.assertIn('r"(PASSWORD|SECRET|ENCRYPTION_KEY)"', installer)
-        self.assertIn('secrets.token_urlsafe(36)', installer)
+        initializer = (
+            ROOT / "scripts" / "lib" / "initialize_install_env.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn('"SEARXNG_SECRET"', initializer)
+        self.assertIn('"LITELLM_MASTER_KEY"', initializer)
+        self.assertIn('secrets.token_urlsafe(36)', initializer)
+        self.assertNotIn('"OAUTH_CLIENT_SECRET"', initializer)
+        self.assertNotIn('"N8N_ENCRYPTION_KEY"', initializer)
         self.assertIn('chmod 0600 .env', installer)
+        self.assertLess(installer.index('chmod 0600 .env'), installer.index('python3 scripts/lib/initialize_install_env.py'))
 
 
 if __name__ == "__main__":

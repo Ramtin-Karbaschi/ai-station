@@ -130,6 +130,8 @@ for REQUIRED_FILE in \
     scripts/verify-build-lock.sh \
     scripts/verify-image-lock.sh \
     scripts/verify.sh \
+    scripts/lib/initialize_install_env.py \
+    apps/gateway/requirements.txt \
     config/model-manifest.json \
     scripts/model_provision.py \
     scripts/provision-models.sh \
@@ -180,6 +182,8 @@ install_base_packages() {
             missing+=("$command")
         fi
     done
+    python3 -c 'import ensurepip' >/dev/null 2>&1 || missing+=(python3-venv)
+    python3 -c 'import yaml' >/dev/null 2>&1 || missing+=(python3-yaml)
 
     if (( ${#missing[@]} == 0 )); then
         return 0
@@ -191,14 +195,7 @@ install_base_packages() {
 
         apt-get update
 
-        DEBIAN_FRONTEND=noninteractive \
-            apt-get install -y \
-                ca-certificates \
-                curl \
-                git \
-                openssl \
-                python3 \
-                rsync
+        DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates "${missing[@]}"
     else
         echo "ERROR: Missing commands: ${missing[*]}"
         echo "Automatic package installation supports apt-based systems only."
@@ -263,6 +260,7 @@ if [[ "$SOURCE_DIR" != "$INSTALL_ROOT" ]]; then
     rsync -a \
         --delete \
         --exclude='.git/' \
+        --exclude='/.venvs/' \
         --exclude='.env' \
         --exclude='.env.models' \
         --exclude='/config/registry/projects.yaml' \
@@ -283,7 +281,7 @@ fi
 cd "$INSTALL_ROOT"
 
 if [[ ! -f .env ]]; then
-    cp .env.example .env
+    install -m 0600 .env.example .env
 fi
 if [[ ! -f .env.models ]]; then
     install -m 0600 .env.models.example .env.models
@@ -293,62 +291,11 @@ if [[ ! -e config/registry/projects.yaml ]]; then
         config/registry/projects.example.yaml config/registry/projects.yaml
 fi
 
-python3 - ".env" "$EXPECTED_COMPOSE_FILE" <<'PY'
-from __future__ import annotations
-
-import pathlib
-import re
-import secrets
-import sys
-
-path = pathlib.Path(sys.argv[1])
-compose_value = sys.argv[2]
-
-lines = path.read_text(encoding="utf-8").splitlines()
-output = []
-compose_written = False
-
-secret_pattern = re.compile(
-    r"(PASSWORD|SECRET|ENCRYPTION_KEY)",
-    re.IGNORECASE,
-)
-
-for line in lines:
-    stripped = line.strip()
-
-    if not stripped or stripped.startswith("#") or "=" not in line:
-        output.append(line)
-        continue
-
-    key, value = line.split("=", 1)
-    key = key.strip()
-
-    if key == "COMPOSE_FILE":
-        if not compose_written:
-            output.append(
-                f"COMPOSE_FILE={compose_value}"
-            )
-            compose_written = True
-        continue
-
-    if not value.strip() and secret_pattern.search(key):
-        value = secrets.token_urlsafe(36)
-
-    output.append(f"{key}={value}")
-
-if not compose_written:
-    output.append("")
-    output.append(
-        f"COMPOSE_FILE={compose_value}"
-    )
-
-path.write_text(
-    "\n".join(output).rstrip() + "\n",
-    encoding="utf-8",
-)
-PY
-
 chmod 0600 .env
+
+python3 scripts/lib/initialize_install_env.py \
+    --env-file .env \
+    --compose-file "$EXPECTED_COMPOSE_FILE"
 
 if ! grep -Fxq \
     "COMPOSE_FILE=$EXPECTED_COMPOSE_FILE" \
@@ -491,6 +438,15 @@ PY
 fi
 
 if [[ "$START_SERVICES" == "true" ]]; then
+    echo
+    echo "Preparing the host gateway Python environment..."
+    if [[ ! -x .venvs/gateway/bin/python ]]; then
+        python3 -m venv .venvs/gateway
+    fi
+    .venvs/gateway/bin/python -m pip --disable-pip-version-check install --no-input \
+        -r apps/gateway/requirements.txt
+    .venvs/gateway/bin/python -m pip check
+
     echo
     echo "Installing host gateway systemd units..."
     ./scripts/install-systemd.sh

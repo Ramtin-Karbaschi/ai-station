@@ -93,4 +93,4 @@ echo
 echo "Done."
 echo "Open WebUI: http://127.0.0.1:3000"
 echo "App API:    http://127.0.0.1:4000/v1"
-echo "Try:        ai status && ai verify"
+echo "Try:        sudo /opt/ai-station/scripts/ai verify"

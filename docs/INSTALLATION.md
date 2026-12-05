@@ -197,8 +197,9 @@ can still run the station; choose a smaller GGUF in [MODELS.md](MODELS.md).
 ### Linux
 
 ~~~bash
-ai status
-ai verify
+cd /opt/ai-station
+sudo ./scripts/ai status
+sudo ./scripts/ai verify
 ~~~
 
 The release bootstrap provisions the `core` model profile and starts the
@@ -207,7 +208,9 @@ projector (16.20 GiB), embedding and reranker (7.43 GiB), and Qwen3-ASR plus
 its projector (2.35 GiB). These are weight sizes; the download cache can need
 additional storage. Preflight requires 80 GiB free. If you prepared the install
 without starting services, provision the same profile with `make models-core`,
-then run `ai start --profile general`.
+then rerun the installer to prepare the host gateway environment and start
+the services. The installer uses the pinned Python dependencies in
+`apps/gateway/requirements.txt`.
 
 The model totals above describe the current development manifest. Check the
 first-install status for the published pack before use.
@@ -226,8 +229,7 @@ administrator. Application clients use `http://127.0.0.1:4000/v1`.
 ### Windows 11
 
 From PowerShell, verify and run the release-pack bootstrap above. Then open the
-Ubuntu WSL terminal and run `ai status` and `ai verify` as in the Linux quick
-start.
+Ubuntu WSL terminal and use the Linux quick-start commands to check the station.
 
 Day-to-day management: `Desktop\AI Station\AI Station Manager.cmd`.
 Open WebUI: `http://127.0.0.1:3000`. Apps: `http://127.0.0.1:4000/v1`.

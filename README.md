@@ -178,8 +178,9 @@ Check the package's first-install status before running its bootstrap.
 ### Linux
 
 ~~~bash
-ai status
-ai verify
+cd /opt/ai-station
+sudo ./scripts/ai status
+sudo ./scripts/ai verify
 ~~~
 
 The installer provisions the current core model set before its first start.
