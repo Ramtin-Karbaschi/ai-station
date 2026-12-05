@@ -168,6 +168,11 @@ and select your connected Tether device. Use its Desktop or Browser panel and
 the usual tool approval controls. The device selection determines which tools
 are available to that chat.
 
+An operator can set `AI_STATION_WEBUI_TRUST_TETHER_BROWSER_READS=true` to
+allow tab listing and page snapshots automatically in Auto mode. Recreate
+Open WebUI after changing the setting. Ask for approval mode still prompts
+for these tools.
+
 ## Windows Manager
 
 Option 6 opens Open WebUI. Option 22 is LiteLLM API projects, not

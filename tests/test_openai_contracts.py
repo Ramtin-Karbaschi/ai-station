@@ -18,6 +18,7 @@ from fastapi import HTTPException
 
 from apps.gateway.app import main as gateway_main
 from apps.voice.webui.patch_model_discovery import patch_text
+from apps.voice.webui.patch_tether_browser_permissions import patch_text as patch_tether_permissions
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,6 +49,39 @@ class WebUIModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(send.await_args.args[1], "http://llm-gateway:4000/model/info")
         await discover(url="http://other-provider:8080/v1", key="other-test-key")
         self.assertEqual(send.await_args.args[1], "http://other-provider:8080/v1/models")
+
+
+class TetherBrowserPermissionTests(unittest.TestCase):
+    def test_only_opted_in_tether_browser_reads_in_auto_mode_skip_review(self) -> None:
+        upstream = """import math
+def requires_tool_approval(metadata, call, tool, params):
+    if metadata['mode'] != 'auto':
+        return True
+    config = {}
+    if True:
+        engine = config.get('chat.tool_permissions.auto.engine', '')
+        return True
+"""
+        namespace: dict = {}
+        exec(patch_tether_permissions(upstream), namespace)
+        requires_approval = namespace["requires_tool_approval"]
+        context = {"mode": "auto", "machine_id": "tether:paired"}
+        tool = {"type": "terminal", "tool_id": "machine:tether:paired"}
+        cases = [
+            (context, "browser_tabs", tool, {}, False),
+            (context, "browser_snapshot", tool, {"session_id": "test"}, False),
+            (context, "browser_tabs", tool, {"action": "close"}, True),
+            (context, "browser_navigate", tool, {"url": "https://example.com"}, True),
+            (context, "desktop_action", tool, {}, True),
+            (context, "browser_tabs", {**tool, "tool_id": "machine:tether:other"}, {}, True),
+            ({**context, "mode": "ask"}, "browser_tabs", tool, {}, True),
+        ]
+        with patch.dict(os.environ, {"AI_STATION_WEBUI_TRUST_TETHER_BROWSER_READS": "true"}):
+            for metadata, name, resolved_tool, params, expected in cases:
+                with self.subTest(name=name, context=metadata, resolved_tool=resolved_tool, params=params):
+                    self.assertIs(requires_approval(metadata, {"name": name}, resolved_tool, params), expected)
+        with patch.dict(os.environ, {"AI_STATION_WEBUI_TRUST_TETHER_BROWSER_READS": "false"}):
+            self.assertTrue(requires_approval(context, {"name": "browser_tabs"}, tool, {}))
 
 
 CANONICAL_CHAT_MODELS = [
