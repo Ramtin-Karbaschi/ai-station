@@ -10,6 +10,7 @@ import tempfile
 import unittest
 import urllib.request
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import httpx
@@ -18,11 +19,58 @@ from fastapi import HTTPException
 
 from apps.gateway.app import main as gateway_main
 from apps.voice.webui.patch_model_discovery import patch_text
+from apps.voice.webui import patch_computer_use
 from apps.voice.webui import patch_model_picker
 from apps.voice.webui.patch_tether_browser_permissions import patch_text as patch_tether_permissions
 
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+class ComputerUseContractTests(unittest.IsolatedAsyncioTestCase):
+    async def test_saved_device_only_restored_for_owner_and_omitted_machine(self) -> None:
+        source = """async def handle(form_data, user, request, chat_id):
+    if True:
+        existing_chat = await Chats.get_chat_by_id(chat_id) if is_saved_chat_id(chat_id) else None
+        return form_data
+"""
+        chat = SimpleNamespace(user_id="owner", folder_id=None, chat={"machine_id": "tether:paired"})
+        available = AsyncMock(return_value=True)
+        namespace = {
+            "Chats": SimpleNamespace(get_chat_by_id=AsyncMock(return_value=chat)),
+            "is_saved_chat_id": bool,
+            "machine_id_of": lambda data: data.get("machine_id"),
+            "require_chat_folder_machine": AsyncMock(),
+            "can_use_machine": available,
+            "HTTPException": HTTPException,
+        }
+        exec(patch_computer_use.insert_after(source, patch_computer_use.CHAT, patch_computer_use.RESTORE), namespace)
+        handle = namespace["handle"]
+        owner = SimpleNamespace(id="owner")
+        self.assertEqual((await handle({"session_id": "socket"}, owner, None, "chat"))["machine_id"], "tether:paired")
+        self.assertIsNone((await handle({"session_id": "socket", "machine_id": None}, owner, None, "chat"))["machine_id"])
+        self.assertEqual((await handle({"session_id": "socket", "machine_id": "tether:new"}, owner, None, "chat"))["machine_id"], "tether:new")
+        self.assertNotIn("machine_id", await handle({"session_id": "socket"}, SimpleNamespace(id="other"), None, "chat"))
+        self.assertNotIn("machine_id", await handle({"session_id": "socket", "automation_id": "job"}, owner, None, "chat"))
+        self.assertNotIn("machine_id", await handle({}, owner, None, "chat"))
+        available.return_value = False
+        with self.assertRaises(HTTPException) as error:
+            await handle({"session_id": "socket"}, owner, None, "chat")
+        self.assertEqual(error.exception.status_code, 409)
+
+    def test_device_guidance_depends_on_actual_tools(self) -> None:
+        source = """def discover(machine_id, specs, server_data, system_prompt=None):
+    if not system_prompt:
+        system_prompt = server_data.get('system_prompt')
+    return system_prompt
+"""
+        namespace: dict = {}
+        exec(patch_computer_use.insert_after(source, patch_computer_use.TOOLS, patch_computer_use.GUIDANCE), namespace)
+        prompt = namespace["discover"]("tether:paired", [{"name": "list_files"}], {"system_prompt": "Tool scope."})
+        self.assertIn("Tool scope.\n\n", prompt)
+        self.assertIn("specific directory", prompt)
+        self.assertNotIn("find the relevant tab with browser_tabs", prompt)
+        self.assertEqual(namespace["discover"]("server", [], {"system_prompt": "Tool scope."}), "Tool scope.")
 
 
 class WebUIModelPickerAssetTests(unittest.TestCase):

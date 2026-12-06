@@ -173,6 +173,17 @@ and select your connected Tether device. Use its Desktop or Browser panel and
 the usual tool approval controls. The device selection determines which tools
 are available to that chat.
 
+Use the Browser panel for tabs opened through that chat's browser session.
+Use Desktop for an already-open window on the paired Windows desktop.
+Tether's approved running-Chrome connection can open a session tab using
+the current Chrome profile. Use the Files panel to choose a starting
+directory for searches on the selected device.
+
+For profile edits or sign-up forms, supply the target and the source of the
+values. Computer Use can compare the current fields, enter the changes, and
+verify what the site saved. Sign-in challenges, site-specific requirements,
+and active tool approval settings can still need user input.
+
 An operator can set `AI_STATION_WEBUI_TRUST_TETHER_BROWSER_READS=true` to
 allow tab listing and page snapshots automatically in Auto mode. Recreate
 Open WebUI after changing the setting. Ask for approval mode still prompts
