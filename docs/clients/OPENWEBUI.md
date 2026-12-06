@@ -176,8 +176,10 @@ are available to that chat.
 Use the Browser panel for tabs opened through that chat's browser session.
 Use Desktop for an already-open window on the paired Windows desktop.
 Tether's approved running-Chrome connection can open a session tab using
-the current Chrome profile. Use the Files panel to choose a starting
-directory for searches on the selected device.
+the current Chrome profile. New Tether Browser panels try Chrome when it is
+available. Use `AI_STATION_WEBUI_TETHER_BROWSER_MODE=proxy` to open new
+panels in Proxy mode. The Browser options menu can switch the current tab.
+Use the Files panel to choose a starting directory on the selected device.
 
 For profile edits or sign-up forms, supply the target and the source of the
 values. Computer Use can compare the current fields, enter the changes, and

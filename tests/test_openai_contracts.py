@@ -5,13 +5,14 @@ import argparse
 import asyncio
 import json
 import os
+import re
 import subprocess
 import tempfile
 import unittest
 import urllib.request
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import httpx
 import yaml
@@ -28,6 +29,34 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ComputerUseContractTests(unittest.IsolatedAsyncioTestCase):
+    async def test_browser_prefers_interactive_mode_with_safe_proxy_fallback(self) -> None:
+        proxy = {"id": "a" * 32, "token": "original", "mode": "proxy", "chrome_available": True}
+        chrome = {**proxy, "token": "updated", "mode": "chrome"}
+        response = SimpleNamespace(status=200, json=AsyncMock(return_value=chrome))
+        context = AsyncMock()
+        context.__aenter__.return_value = response
+        session = SimpleNamespace(patch=Mock(return_value=context))
+        namespace = {
+            "re": re,
+            "aiohttp": SimpleNamespace(ClientError=OSError, ClientTimeout=lambda **kwargs: kwargs),
+            "AIOHTTP_CLIENT_SESSION_SSL": None,
+            "RelayInterrupted": ConnectionError,
+        }
+        exec(patch_computer_use.START_CHROME, namespace)
+        open_browser = namespace["start_tether_chrome_session"]
+        args = (session, "tether://device", {"X-Session-Id": "chat"}, {})
+        self.assertEqual(await open_browser(proxy, *args), chrome)
+        self.assertEqual(session.patch.call_args.args[0], f"tether://device/browser/sessions/{proxy['id']}")
+        self.assertEqual(session.patch.call_args.kwargs["json"], {"mode": "chrome"})
+        response.json.return_value = {**proxy, "notice": "Chrome unavailable"}
+        self.assertIn("notice", await open_browser(proxy, *args))
+        response.status = 503
+        self.assertEqual(await open_browser(proxy, *args), proxy)
+        session.patch.reset_mock()
+        unsupported = {**proxy, "chrome_available": False}
+        self.assertEqual(await open_browser(unsupported, *args), unsupported)
+        session.patch.assert_not_called()
+
     async def test_saved_device_only_restored_for_owner_and_omitted_machine(self) -> None:
         source = """async def handle(form_data, user, request, chat_id):
     if True:

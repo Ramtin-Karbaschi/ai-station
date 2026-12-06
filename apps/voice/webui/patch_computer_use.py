@@ -42,7 +42,8 @@ GUIDANCE = """
                 "before acting. Browser tools only list tabs managed by this browser session. For an "
                 "already-open window outside that session, use Desktop if available. If the user gave "
                 "a URL and opening it is appropriate, use the device's browser. Public web search "
-                "does not have access to that browser's signed-in session."
+                "does not have access to that browser's signed-in session. Proxy previews do not "
+                "support browser actions. Explain if Chrome could not connect and Desktop is unavailable."
             )
         if 'desktop_screenshot' in tool_names:
             guidance.append(
@@ -65,6 +66,49 @@ GUIDANCE = """
         system_prompt = "\\n\\n".join(filter(None, (system_prompt, " ".join(guidance))))
 """
 
+BROWSER_ANCHOR = "            browser_session = json.loads(response_body)\n"
+BROWSER_SELECT = """
+            if (
+                os.getenv('AI_STATION_WEBUI_TETHER_BROWSER_MODE', 'chrome').lower() == 'chrome'
+                and request.method == 'POST'
+                and safe_path == 'browser/sessions'
+                and server_id.startswith('tether:')
+                and connection.get('owner_id') == user.id
+            ):
+                browser_session = await start_tether_chrome_session(
+                    browser_session, session, base_url, headers, cookies
+                )
+"""
+
+PROXY = "async def _proxy_machine(server_id, path, request, user, *, context, browser_auth=None):\n"
+START_CHROME = """async def start_tether_chrome_session(browser, session, base_url, headers, cookies):
+    if not isinstance(browser, dict) or browser.get('mode') != 'proxy' or not browser.get('chrome_available'):
+        return browser
+    sid = browser.get('id')
+    if not isinstance(sid, str) or not re.fullmatch(r'[0-9a-f]{32}', sid):
+        return browser
+    try:
+        async with session.patch(
+            f'{base_url}/browser/sessions/{sid}',
+            json={'mode': 'chrome'},
+            headers=headers,
+            cookies=cookies,
+            ssl=AIOHTTP_CLIENT_SESSION_SSL,
+            allow_redirects=False,
+            timeout=aiohttp.ClientTimeout(total=20),
+        ) as response:
+            if not 200 <= response.status < 300:
+                return browser
+            opened = await response.json()
+    except (aiohttp.ClientError, TimeoutError, ValueError, RelayInterrupted):
+        return browser
+    if isinstance(opened, dict) and opened.get('id') == sid and opened.get('token'):
+        return opened
+    return browser
+
+
+"""
+
 
 def insert_after(source: str, anchor: str, change: str) -> str:
     if source.count(anchor) != 1 or change in source:
@@ -81,3 +125,9 @@ if __name__ == "__main__":
         (root / "utils" / "tools.py", TOOLS, GUIDANCE),
     ):
         path.write_text(insert_after(path.read_text(encoding="utf-8"), anchor, change), encoding="utf-8")
+    machines = root / "routers" / "machines.py"
+    router = insert_after(machines.read_text(encoding="utf-8"), "import logging\n", "import os\n")
+    if router.count(PROXY) != 1:
+        raise ValueError("Unexpected Open WebUI machine proxy")
+    router = router.replace(PROXY, START_CHROME + PROXY)
+    machines.write_text(insert_after(router, BROWSER_ANCHOR, BROWSER_SELECT), encoding="utf-8")
