@@ -18,10 +18,32 @@ from fastapi import HTTPException
 
 from apps.gateway.app import main as gateway_main
 from apps.voice.webui.patch_model_discovery import patch_text
+from apps.voice.webui import patch_model_picker
 from apps.voice.webui.patch_tether_browser_permissions import patch_text as patch_tether_permissions
 
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+class WebUIModelPickerAssetTests(unittest.TestCase):
+    def test_existing_client_caches_get_new_asset_urls(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            build = Path(directory)
+            picker = build / patch_model_picker.PICKER
+            picker.parent.mkdir(parents=True)
+            picker.write_text("before", encoding="utf-8")
+            index = build / "index.html"
+            index.write_text(
+                'import("/_app/immutable/entry/start.js"),import("/_app/immutable/entry/app.js")',
+                encoding="utf-8",
+            )
+            with patch.object(patch_model_picker, "patch_text", return_value="after"):
+                patch_model_picker.patch_build(build)
+            html = index.read_text(encoding="utf-8")
+            self.assertNotIn(patch_model_picker.ASSET_PREFIX, html)
+            alias, = (build / "_app").glob("station-*")
+            self.assertIn(f"/_app/{alias.name}/immutable/entry/start.js", html)
+            self.assertEqual((alias / "immutable" / "chunks" / picker.name).read_text(encoding="utf-8"), "after")
 
 
 class WebUIModelDiscoveryTests(unittest.IsolatedAsyncioTestCase):

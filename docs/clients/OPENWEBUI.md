@@ -152,6 +152,11 @@ The route's `model_name` is its request ID. Set `model_info.display_name`
 to show a different label. Configure `AI_STATION_WEBUI_DEFAULT_MODEL` to
 choose which registered route new chats open with.
 
+The picker has separate Models and Agents filters when agents are available.
+Native agents appear automatically. Give a Workspace model the `agent` tag
+to display it as an agent. The picker preserves the profile's model ID and
+its selected base model.
+
 Open WebUI default sampling is `function_calling=default`, `num_ctx` 1048576,
 and max_tokens 4096 (`DEFAULT_MODEL_PARAMS` in `compose.yml`).
 
