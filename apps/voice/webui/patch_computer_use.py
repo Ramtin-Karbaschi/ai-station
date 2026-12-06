@@ -2,6 +2,8 @@
 """Keep a selected Tether machine across chat turns and guide tool execution."""
 
 import ast
+import hashlib
+import re
 import sys
 from pathlib import Path
 
@@ -21,7 +23,10 @@ RESTORE = """
             if isinstance(saved_machine_id, str) and saved_machine_id.startswith('tether:'):
                 await require_chat_folder_machine(existing_chat.folder_id, saved_machine_id)
                 if not await can_use_machine(user, saved_machine_id, request):
-                    raise HTTPException(409, 'The saved Tether device is offline. Reconnect it or select a device.')
+                    raise HTTPException(
+                        409, 'The saved Tether device is offline. Open Tether on that device, '
+                        'verify Open Terminal is connected, then reselect it in this chat.'
+                    )
                 form_data['machine_id'] = saved_machine_id
 """
 
@@ -38,12 +43,17 @@ GUIDANCE = """
         ]
         if 'browser_tabs' in tool_names:
             guidance.append(
-                "For a web task, find the relevant tab with browser_tabs, and inspect its current state "
-                "before acting. Browser tools only list tabs managed by this browser session. For an "
+                "For a web task, find the relevant tab with browser_tabs, and pass its session_id "
+                "to each Browser tool that accepts one. Take a fresh snapshot after navigation "
+                "or a page change before using element refs. If a batch partly fails, inspect the "
+                "same tab and verify completed actions before retrying only unfinished work. "
+                "Browser tools only list tabs managed by this browser session. For an "
                 "already-open window outside that session, use Desktop if available. If the user gave "
                 "a URL and opening it is appropriate, use the device's browser. Public web search "
                 "does not have access to that browser's signed-in session. Proxy previews do not "
-                "support browser actions. Explain if Chrome could not connect and Desktop is unavailable."
+                "support browser actions. If the tab is in Proxy mode, use Chrome in the Browser "
+                "mode menu or use Desktop when available. If the device is offline, ask the user to "
+                "reconnect Open Terminal in Tether and reselect the device in this chat."
             )
         if 'desktop_screenshot' in tool_names:
             guidance.append(
@@ -87,6 +97,14 @@ START_CHROME = """async def start_tether_chrome_session(browser, session, base_u
     sid = browser.get('id')
     if not isinstance(sid, str) or not re.fullmatch(r'[0-9a-f]{32}', sid):
         return browser
+    fallback = {
+        **browser,
+        'ai_station_chrome_attempted': True,
+        'ai_station_browser_notice': (
+            'Chrome did not open. This tab is in Proxy mode. '
+            'Retry Chrome from the Browser mode menu or use Desktop.'
+        ),
+    }
     try:
         async with session.patch(
             f'{base_url}/browser/sessions/{sid}',
@@ -98,16 +116,62 @@ START_CHROME = """async def start_tether_chrome_session(browser, session, base_u
             timeout=aiohttp.ClientTimeout(total=20),
         ) as response:
             if not 200 <= response.status < 300:
-                return browser
+                return fallback
             opened = await response.json()
     except (aiohttp.ClientError, TimeoutError, ValueError, RelayInterrupted):
-        return browser
-    if isinstance(opened, dict) and opened.get('id') == sid and opened.get('token'):
+        return fallback
+    if (
+        isinstance(opened, dict)
+        and opened.get('id') == sid
+        and opened.get('mode') == 'chrome'
+        and isinstance(opened.get('token'), str)
+        and opened['token']
+    ):
         return opened
-    return browser
+    return fallback
 
 
 """
+
+BROWSER_API_CHUNK = "_app/immutable/chunks/CaoI0pp2.js"
+BROWSER_UI_CHUNK = "_app/immutable/chunks/B1EqPYAs.js"
+BROWSER_API_SHA256 = "7611058e08d300631a1d481bea550389eba07a5ac873611e814139f86f5bdd94"
+BROWSER_RETRY = 'if(!n.chrome_available||n.mode==="chrome")return n;'
+BROWSER_NOTICE = 'r(K,ye),r(xe,ye.url),r(Se,ye.url),'
+
+
+def patch_browser_assets(build: Path) -> None:
+    api = build / BROWSER_API_CHUNK
+    ui = build / BROWSER_UI_CHUNK
+    api_text = api.read_text(encoding="utf-8")
+    ui_text = ui.read_text(encoding="utf-8")
+    if (
+        hashlib.sha256(api_text.encode()).hexdigest() != BROWSER_API_SHA256
+        or api_text.count(BROWSER_RETRY) != 1
+        or ui_text.count(BROWSER_NOTICE) != 1
+    ):
+        raise ValueError("Unexpected Open WebUI Browser chunks")
+    api_text = api_text.replace(
+        BROWSER_RETRY,
+        'if(!n.chrome_available||n.mode==="chrome"||n.ai_station_chrome_attempted===true)return n;',
+    )
+    ui_text = ui_text.replace(
+        BROWSER_NOTICE,
+        BROWSER_NOTICE + 'ye.mode==="proxy"&&typeof ye.ai_station_browser_notice==="string"'
+        '&&r(Y,ye.ai_station_browser_notice),',
+    )
+    index = build / "index.html"
+    html = index.read_text(encoding="utf-8")
+    asset_prefixes = set(re.findall(r'import\("(/_app/(?:station-[0-9a-f]{16}/)?immutable/)entry/', html))
+    if len(asset_prefixes) != 1:
+        raise ValueError("Unexpected Open WebUI frontend entry points")
+    version = "station-" + hashlib.sha256((api_text + ui_text).encode()).hexdigest()[:16]
+    asset_path = build / "_app" / version
+    asset_path.mkdir()
+    (asset_path / "immutable").symlink_to("../immutable", target_is_directory=True)
+    api.write_text(api_text, encoding="utf-8")
+    ui.write_text(ui_text, encoding="utf-8")
+    index.write_text(html.replace(asset_prefixes.pop(), f"/_app/{version}/immutable/"), encoding="utf-8")
 
 
 def insert_after(source: str, anchor: str, change: str) -> str:
@@ -131,3 +195,4 @@ if __name__ == "__main__":
         raise ValueError("Unexpected Open WebUI machine proxy")
     router = router.replace(PROXY, START_CHROME + PROXY)
     machines.write_text(insert_after(router, BROWSER_ANCHOR, BROWSER_SELECT), encoding="utf-8")
+    patch_browser_assets(root.parents[1] / "build")

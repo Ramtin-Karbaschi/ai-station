@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
 import os
 import re
@@ -48,10 +49,24 @@ class ComputerUseContractTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await open_browser(proxy, *args), chrome)
         self.assertEqual(session.patch.call_args.args[0], f"tether://device/browser/sessions/{proxy['id']}")
         self.assertEqual(session.patch.call_args.kwargs["json"], {"mode": "chrome"})
-        response.json.return_value = {**proxy, "notice": "Chrome unavailable"}
-        self.assertIn("notice", await open_browser(proxy, *args))
+        response.json.return_value = {**proxy, "notice": "internal relay data"}
+        fallback = await open_browser(proxy, *args)
+        self.assertEqual(fallback["mode"], "proxy")
+        self.assertEqual(fallback["token"], proxy["token"])
+        self.assertIs(fallback["ai_station_chrome_attempted"], True)
+        self.assertIn("Browser mode menu", fallback["ai_station_browser_notice"])
+        self.assertNotIn("internal relay data", str(fallback))
+        for invalid in ({**chrome, "id": "b" * 32}, {**chrome, "token": True}, None):
+            response.json.return_value = invalid
+            self.assertEqual(await open_browser(proxy, *args), fallback)
         response.status = 503
-        self.assertEqual(await open_browser(proxy, *args), proxy)
+        self.assertEqual(await open_browser(proxy, *args), fallback)
+        response.status = 200
+        response.json.side_effect = ValueError("internal malformed reply")
+        self.assertEqual(await open_browser(proxy, *args), fallback)
+        context.__aenter__.side_effect = TimeoutError("internal timeout")
+        self.assertEqual(await open_browser(proxy, *args), fallback)
+        self.assertNotIn("ai_station_chrome_attempted", proxy)
         session.patch.reset_mock()
         unsupported = {**proxy, "chrome_available": False}
         self.assertEqual(await open_browser(unsupported, *args), unsupported)
@@ -99,7 +114,36 @@ class ComputerUseContractTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Tool scope.\n\n", prompt)
         self.assertIn("specific directory", prompt)
         self.assertNotIn("find the relevant tab with browser_tabs", prompt)
+        browser_prompt = namespace["discover"]("tether:paired", [{"name": "browser_tabs"}], {})
+        self.assertIn("session_id", browser_prompt)
+        self.assertIn("fresh snapshot", browser_prompt)
+        self.assertIn("verify completed actions", browser_prompt)
         self.assertEqual(namespace["discover"]("server", [], {"system_prompt": "Tool scope."}), "Tool scope.")
+
+    def test_browser_assets_skip_only_a_handled_auto_attempt_and_show_notice(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            build = Path(directory)
+            api = build / patch_computer_use.BROWSER_API_CHUNK
+            ui = build / patch_computer_use.BROWSER_UI_CHUNK
+            index = build / "index.html"
+            api.parent.mkdir(parents=True)
+            api_source = patch_computer_use.BROWSER_RETRY + 'Wa(e,n.id,{mode:"chrome"})'
+            api.write_text(api_source, encoding="utf-8")
+            ui.write_text(patch_computer_use.BROWSER_NOTICE + 'dl(e(ee),e(K).id,{mode:ce,url:e(xe)})', encoding="utf-8")
+            index.write_text(
+                'import("/_app/station-0123456789abcdef/immutable/entry/start.js"),'
+                'import("/_app/station-0123456789abcdef/immutable/entry/app.js")',
+                encoding="utf-8",
+            )
+            sha = hashlib.sha256(api_source.encode()).hexdigest()
+            with patch.object(patch_computer_use, "BROWSER_API_SHA256", sha):
+                patch_computer_use.patch_browser_assets(build)
+            self.assertIn('n.mode==="chrome"||n.ai_station_chrome_attempted===true', api.read_text(encoding="utf-8"))
+            ui_source = ui.read_text(encoding="utf-8")
+            self.assertIn('r(Y,ye.ai_station_browser_notice)', ui_source)
+            self.assertIn('dl(e(ee),e(K).id,{mode:ce,url:e(xe)})', ui_source)
+            self.assertNotIn("station-0123456789abcdef", index.read_text(encoding="utf-8"))
+            self.assertEqual(len(list(build.glob("_app/station-*/immutable"))), 1)
 
 
 class WebUIModelPickerAssetTests(unittest.TestCase):
