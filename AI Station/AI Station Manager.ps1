@@ -1,6 +1,6 @@
 #Requires -Version 5.1
 [CmdletBinding()]
-param()
+param([switch]$LoadOnly)
 
 $ErrorActionPreference = "Stop"
 $Distro = if ($env:AI_STATION_WSL_DISTRO) { $env:AI_STATION_WSL_DISTRO } else { "Ubuntu" }
@@ -90,65 +90,78 @@ function Read-WslFolder {
 
 function Show-Menu {
     Clear-Host
-    Write-Host "================================================" -ForegroundColor Cyan
-    Write-Host "             AI Station Control Panel" -ForegroundColor Cyan
-    Write-Host "================================================" -ForegroundColor Cyan
-    Write-Host ""
-    Write-Host " Lifecycle"
-    Write-Host "   1  Start                 2  Stop"
-    Write-Host "   3  Restart               4  Status"
-    Write-Host "   5  Verify                6  Open WebUI"
-    Write-Host "   7  Open LiteLLM Admin    8  Open API health"
-    Write-Host "   9  Open SearXNG"
-    Write-Host "      Notebooks: Open WebUI -> Workspace -> Knowledge"
-    Write-Host "      API keys:  option 22 (not document RAG)"
-    Write-Host ""
-    Write-Host " Runtime models (one heavy GPU profile at a time)"
-    Write-Host "  10  List runtime models  11  Use general"
-    Write-Host "  12  Use coder            13  Use reasoning"
-    Write-Host "  14  Use vision           15  Use ornith"
-    Write-Host "  16  Use a listed profile 48  Use longwriter"
-    Write-Host "  47  Stop heavy model"
-    Write-Host ""
-    Write-Host " Model storage (add / delete bytes)"
-    Write-Host "  17  Catalog              18  Install curated id"
-    Write-Host "  19  Add new Hugging Face model"
-    Write-Host "  20  Remove to quarantine 21  Restore from quarantine"
-    Write-Host ""
-    Write-Host " Application API"
-    Write-Host "  22  API info/projects    23  Create project key"
-    Write-Host "  24  Show project         25  Revoke project key"
-    Write-Host "  26  Open projects folder 27  LiteLLM UI login"
-    Write-Host ""
-    Write-Host " Clients"
-    Write-Host "  28  OpenCode developer   29  Graphify status"
-    Write-Host "  30  Graphify extract     42  Graphify map"
-    Write-Host "  31  Run offline tests    32  Repair OpenCode WSL"
-    Write-Host ""
-    Write-Host " Operations"
-    Write-Host "  33  Logs                 34  Backup"
-    Write-Host "  35  Disk/Docker usage    36  Open in VS Code"
-    Write-Host "  37  Git status           38  Reset WebUI password"
-    Write-Host ""
-    Write-Host " Media studio (ComfyUI)"
-    Write-Host "  39  Start MiniMax media  40  Stop media / restore coder"
-    Write-Host "  41  Open ComfyUI         43  Open media output"
-    Write-Host "  44  Set media output     45  Set export folder"
-    Write-Host "  46  Open export folder"
-    Write-Host ""
-    Write-Host " Automation (optional n8n)"
-    Write-Host "  49  Start n8n            50  Stop n8n"
-    Write-Host "  51  Open n8n"
+    Write-Host "=== AI Station Control Panel ===" -ForegroundColor Cyan
+    foreach ($group in (Get-AIStationActions | Group-Object Category)) {
+        Write-Host ""
+        Write-Host $group.Name -ForegroundColor Cyan
+        foreach ($action in $group.Group) {
+            Write-Host ("  {0,2}  {1}" -f $action.Id, $action.Label)
+        }
+    }
     Write-Host ""
     Write-Host "   0  Exit"
-    Write-Host ""
 }
 
-while ($true) {
-    Show-Menu
-    $choice = (Read-Host "Select").Trim()
+function Get-AIStationActions {
+    return @(
+        [pscustomobject]@{ Id = "1"; Label = "Start"; Category = "Lifecycle" }
+        [pscustomobject]@{ Id = "2"; Label = "Stop"; Category = "Lifecycle" }
+        [pscustomobject]@{ Id = "3"; Label = "Restart"; Category = "Lifecycle" }
+        [pscustomobject]@{ Id = "4"; Label = "Status"; Category = "Lifecycle" }
+        [pscustomobject]@{ Id = "5"; Label = "Verify"; Category = "Lifecycle" }
+        [pscustomobject]@{ Id = "6"; Label = "Open WebUI"; Category = "Lifecycle" }
+        [pscustomobject]@{ Id = "7"; Label = "Open LiteLLM Admin"; Category = "Lifecycle" }
+        [pscustomobject]@{ Id = "8"; Label = "Open API health"; Category = "Lifecycle" }
+        [pscustomobject]@{ Id = "9"; Label = "Open SearXNG"; Category = "Lifecycle" }
+        [pscustomobject]@{ Id = "10"; Label = "List runtime models"; Category = "Runtime models" }
+        [pscustomobject]@{ Id = "11"; Label = "Use general"; Category = "Runtime models" }
+        [pscustomobject]@{ Id = "12"; Label = "Use coder"; Category = "Runtime models" }
+        [pscustomobject]@{ Id = "13"; Label = "Use reasoning"; Category = "Runtime models" }
+        [pscustomobject]@{ Id = "14"; Label = "Use vision"; Category = "Runtime models" }
+        [pscustomobject]@{ Id = "15"; Label = "Use ornith"; Category = "Runtime models" }
+        [pscustomobject]@{ Id = "16"; Label = "Use qwen38"; Category = "Runtime models" }
+        [pscustomobject]@{ Id = "17"; Label = "Catalog"; Category = "Model storage" }
+        [pscustomobject]@{ Id = "18"; Label = "Install curated id"; Category = "Model storage" }
+        [pscustomobject]@{ Id = "19"; Label = "Add new Hugging Face model"; Category = "Model storage" }
+        [pscustomobject]@{ Id = "20"; Label = "Remove to quarantine"; Category = "Model storage" }
+        [pscustomobject]@{ Id = "21"; Label = "Restore from quarantine"; Category = "Model storage" }
+        [pscustomobject]@{ Id = "22"; Label = "API info/projects"; Category = "Application API" }
+        [pscustomobject]@{ Id = "23"; Label = "Create project key"; Category = "Application API" }
+        [pscustomobject]@{ Id = "24"; Label = "Show project"; Category = "Application API" }
+        [pscustomobject]@{ Id = "25"; Label = "Revoke project key"; Category = "Application API" }
+        [pscustomobject]@{ Id = "26"; Label = "Open projects folder"; Category = "Application API" }
+        [pscustomobject]@{ Id = "27"; Label = "LiteLLM UI login"; Category = "Application API" }
+        [pscustomobject]@{ Id = "28"; Label = "OpenCode developer"; Category = "Clients" }
+        [pscustomobject]@{ Id = "29"; Label = "Graphify status"; Category = "Clients" }
+        [pscustomobject]@{ Id = "30"; Label = "Graphify extract"; Category = "Clients" }
+        [pscustomobject]@{ Id = "31"; Label = "Run offline tests"; Category = "Clients" }
+        [pscustomobject]@{ Id = "32"; Label = "Repair OpenCode WSL"; Category = "Clients" }
+        [pscustomobject]@{ Id = "33"; Label = "Logs"; Category = "Operations" }
+        [pscustomobject]@{ Id = "34"; Label = "Backup"; Category = "Operations" }
+        [pscustomobject]@{ Id = "35"; Label = "Disk/Docker usage"; Category = "Operations" }
+        [pscustomobject]@{ Id = "36"; Label = "Open in VS Code"; Category = "Operations" }
+        [pscustomobject]@{ Id = "37"; Label = "Git status"; Category = "Operations" }
+        [pscustomobject]@{ Id = "38"; Label = "Reset WebUI password"; Category = "Operations" }
+        [pscustomobject]@{ Id = "39"; Label = "Start MiniMax media"; Category = "Media studio" }
+        [pscustomobject]@{ Id = "40"; Label = "Stop media / restore coder"; Category = "Media studio" }
+        [pscustomobject]@{ Id = "41"; Label = "Open ComfyUI"; Category = "Media studio" }
+        [pscustomobject]@{ Id = "42"; Label = "Graphify map"; Category = "Clients" }
+        [pscustomobject]@{ Id = "43"; Label = "Open media output"; Category = "Media studio" }
+        [pscustomobject]@{ Id = "44"; Label = "Set media output"; Category = "Media studio" }
+        [pscustomobject]@{ Id = "45"; Label = "Set export folder"; Category = "Media studio" }
+        [pscustomobject]@{ Id = "46"; Label = "Open export folder"; Category = "Media studio" }
+        [pscustomobject]@{ Id = "47"; Label = "Stop heavy model"; Category = "Runtime models" }
+        [pscustomobject]@{ Id = "48"; Label = "Use longwriter"; Category = "Runtime models" }
+        [pscustomobject]@{ Id = "49"; Label = "Start n8n"; Category = "Automation" }
+        [pscustomobject]@{ Id = "50"; Label = "Stop n8n"; Category = "Automation" }
+        [pscustomobject]@{ Id = "51"; Label = "Open n8n"; Category = "Automation" }
+    )
+}
+
+function Invoke-AIStationAction {
+    param([Parameter(Mandatory)][string]$Choice)
     try {
-        switch ($choice) {
+        switch ($Choice) {
             "0" { return }
             "1" { [void](Invoke-AIStation @("start")); Wait-ForEnter }
             "2" { [void](Invoke-AIStation @("stop")); Wait-ForEnter }
@@ -217,7 +230,7 @@ while ($true) {
             "22" { [void](Invoke-AIStation @("api-info")); Wait-ForEnter }
             "23" {
                 $projectId = Read-SafeId "Project id (for example inventory-api)"
-                if ($null -eq $projectId) { Wait-ForEnter; continue }
+                if ($null -eq $projectId) { Wait-ForEnter; return }
                 $models = (Read-Host "Models CSV [station default]").Trim()
                 if (-not $models) {
                     [void](Invoke-AIStation @("projects", "create", $projectId))
@@ -328,7 +341,17 @@ while ($true) {
             default { Write-Host "Unknown selection." -ForegroundColor Yellow; Start-Sleep -Seconds 1 }
         }
     } catch {
+        if ($LoadOnly) { throw }
         Write-Host $_.Exception.Message -ForegroundColor Red
         Wait-ForEnter
+    }
+}
+
+if (-not $LoadOnly) {
+    while ($true) {
+        Show-Menu
+        $choice = (Read-Host "Select").Trim()
+        if ($choice -eq "0") { return }
+        Invoke-AIStationAction -Choice $choice
     }
 }

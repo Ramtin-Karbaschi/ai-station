@@ -4,7 +4,22 @@ These files live in the repository. Desktop shortcuts must call the copies
 under `\\wsl.localhost\Ubuntu\opt\ai-station\AI Station\` so they cannot go
 stale after an upgrade.
 
-## Which file should I use?
+## Open the Windows Control Center
+
+Run the shortcut installer once from Windows PowerShell. The desktop shortcut
+opens the Control Center. **AI Station Chat** in Start starts the station when
+needed and opens Open WebUI.
+
+~~~powershell
+& '\\wsl.localhost\Ubuntu\opt\ai-station\AI Station\Install AI Station Shortcuts.ps1'
+~~~
+
+The window provides search, categories, input dialogs, and command output for
+the same actions as the terminal manager. The frequent controls are at the top
+of the window. A configured distribution name can be set with
+`AI_STATION_WSL_DISTRO`.
+
+## Terminal launchers
 
 | File | Role |
 |---|---|
