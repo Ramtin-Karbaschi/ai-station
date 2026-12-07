@@ -62,10 +62,11 @@ function Add-StationButton {
 }
 
 $quick = Add-StationButton $toolbar 'Start and open chat' 185 -Primary
-$open = Add-StationButton $toolbar 'Open chat'
-$check = Add-StationButton $toolbar 'Status'
-$stop = Add-StationButton $toolbar 'Stop'
-$clear = Add-StationButton $toolbar 'Clear output'
+$open = Add-StationButton $toolbar 'Open chat' 108
+$tether = Add-StationButton $toolbar 'Open Tether' 112
+$check = Add-StationButton $toolbar 'Status' 90
+$stop = Add-StationButton $toolbar 'Stop' 78
+$clear = Add-StationButton $toolbar 'Clear output' 112
 
 $searchLabel = New-Object System.Windows.Forms.Label
 $searchLabel.Text = '&Search'
@@ -297,6 +298,19 @@ $entries.Add_KeyDown({ param($sender, $event) if ($event.KeyCode -eq 'Enter') {
 } })
 $quick.Add_Click({ Invoke-ControlAction -QuickStart })
 $open.Add_Click({ Invoke-ControlAction '6' })
+$tether.Add_Click({
+    $path = Join-Path $env:LOCALAPPDATA 'Programs\tether\tether.exe'
+    try {
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+            throw 'Tether was not found in the default per-user install folder.'
+        }
+        Start-Process -FilePath $path
+        $status.Text = 'Tether opened. Select the paired device in Open WebUI.'
+    } catch {
+        $status.Text = 'Tether could not open.'
+        Add-StationOutput $_.Exception.Message
+    }
+})
 $check.Add_Click({ Invoke-ControlAction '4' })
 $stop.Add_Click({ Invoke-ControlAction '2' })
 $clear.Add_Click({ $output.Clear() })

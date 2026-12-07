@@ -11,12 +11,12 @@ opens the Control Center. **AI Station Chat** in Start starts the station when
 needed and opens Open WebUI.
 
 ~~~powershell
-& '\\wsl.localhost\Ubuntu\opt\ai-station\AI Station\Install AI Station Shortcuts.ps1'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File '\\wsl.localhost\Ubuntu\opt\ai-station\AI Station\Install AI Station Shortcuts.ps1'
 ~~~
 
 The window provides search, categories, input dialogs, and command output for
 the same actions as the terminal manager. The frequent controls are at the top
-of the window. A configured distribution name can be set with
+of the window, along with **Open Tether** for computer use. A configured distribution name can be set with
 `AI_STATION_WSL_DISTRO`.
 
 ## Terminal launchers
