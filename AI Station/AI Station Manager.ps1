@@ -99,6 +99,9 @@ function Show-Menu {
         }
     }
     Write-Host ""
+    Write-Host "      Notebooks: Open WebUI -> Workspace -> Knowledge"
+    Write-Host "      API keys: option 22 (not document RAG)"
+    Write-Host ""
     Write-Host "   0  Exit"
 }
 
@@ -142,14 +145,14 @@ function Get-AIStationActions {
         [pscustomobject]@{ Id = "36"; Label = "Open in VS Code"; Category = "Operations" }
         [pscustomobject]@{ Id = "37"; Label = "Git status"; Category = "Operations" }
         [pscustomobject]@{ Id = "38"; Label = "Reset WebUI password"; Category = "Operations" }
-        [pscustomobject]@{ Id = "39"; Label = "Start MiniMax media"; Category = "Media studio" }
-        [pscustomobject]@{ Id = "40"; Label = "Stop media / restore coder"; Category = "Media studio" }
-        [pscustomobject]@{ Id = "41"; Label = "Open ComfyUI"; Category = "Media studio" }
+        [pscustomobject]@{ Id = "39"; Label = "Start MiniMax media"; Category = "Media studio (ComfyUI)" }
+        [pscustomobject]@{ Id = "40"; Label = "Stop media / restore coder"; Category = "Media studio (ComfyUI)" }
+        [pscustomobject]@{ Id = "41"; Label = "Open ComfyUI"; Category = "Media studio (ComfyUI)" }
         [pscustomobject]@{ Id = "42"; Label = "Graphify map"; Category = "Clients" }
-        [pscustomobject]@{ Id = "43"; Label = "Open media output"; Category = "Media studio" }
-        [pscustomobject]@{ Id = "44"; Label = "Set media output"; Category = "Media studio" }
-        [pscustomobject]@{ Id = "45"; Label = "Set export folder"; Category = "Media studio" }
-        [pscustomobject]@{ Id = "46"; Label = "Open export folder"; Category = "Media studio" }
+        [pscustomobject]@{ Id = "43"; Label = "Open media output"; Category = "Media studio (ComfyUI)" }
+        [pscustomobject]@{ Id = "44"; Label = "Set media output"; Category = "Media studio (ComfyUI)" }
+        [pscustomobject]@{ Id = "45"; Label = "Set export folder"; Category = "Media studio (ComfyUI)" }
+        [pscustomobject]@{ Id = "46"; Label = "Open export folder"; Category = "Media studio (ComfyUI)" }
         [pscustomobject]@{ Id = "47"; Label = "Stop heavy model"; Category = "Runtime models" }
         [pscustomobject]@{ Id = "48"; Label = "Use longwriter"; Category = "Runtime models" }
         [pscustomobject]@{ Id = "49"; Label = "Start n8n"; Category = "Automation" }
