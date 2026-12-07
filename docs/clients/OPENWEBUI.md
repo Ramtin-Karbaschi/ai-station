@@ -181,6 +181,13 @@ available. Use `AI_STATION_WEBUI_TETHER_BROWSER_MODE=proxy` to open new
 panels in Proxy mode. The Browser options menu can switch the current tab.
 Use the Files panel to choose a starting directory on the selected device.
 
+In an owner chat with a Browser-enabled Tether connection, the model can call
+`browser_open` to create a tab from an explicit HTTP(S) address. The tool
+returns the tab's session ID and mode. Subsequent actions can use that ID.
+`desktop_zoom` captures a region of a fresh image when Desktop is available.
+The crop's origin is in full-screen pixels. Add that origin to positions
+measured within the crop before clicking or dragging.
+
 For profile edits or sign-up forms, supply the target and the source of the
 values. Computer Use can compare the current fields, enter the changes, and
 verify what the site saved. Sign-in challenges, site-specific requirements,

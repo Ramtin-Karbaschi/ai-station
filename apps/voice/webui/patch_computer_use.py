@@ -30,6 +30,168 @@ RESTORE = """
                 form_data['machine_id'] = saved_machine_id
 """
 
+TOOLS_IMPORT = "from open_webui.utils.machines import is_machine_ref\n"
+TOOLS_URL_IMPORT = "from urllib.parse import quote, urlencode\n"
+TOOLS_CHAT_ID_IMPORT = "from open_webui.utils.chat_id import is_saved_chat_id, is_temporary_chat_id\n"
+BROWSER_OPEN_HELPERS = r"""
+
+def _station_browser_open_target(value):
+    if (
+        not isinstance(value, str)
+        or not 1 <= len(value) <= 2048
+        or '\\' in value
+        or any(not char.isprintable() or char.isspace() for char in value)
+    ):
+        return None
+    try:
+        parsed = urlsplit(value)
+        port = parsed.port
+    except ValueError:
+        return None
+    if (
+        parsed.scheme.lower() not in ('http', 'https')
+        or not parsed.hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or (port is not None and not 1 <= port <= 65535)
+    ):
+        return None
+    return value
+
+
+def _station_browser_open_result(session, notice=None):
+    if not isinstance(session, dict):
+        return {'status': 'unavailable'}
+    session_id = session.get('id')
+    mode = session.get('mode')
+    if not isinstance(session_id, str) or not re.fullmatch(r'[0-9a-f]{32}', session_id):
+        return {'status': 'unavailable'}
+    if mode not in ('chrome', 'proxy'):
+        return {'status': 'unavailable'}
+    result = {'status': 'opened', 'session_id': session_id, 'mode': mode}
+    if notice:
+        result['notice'] = notice
+    return result
+
+
+def _station_browser_open_allowed(machine_id, connection, user, specs, metadata):
+    chat_id = metadata.get('chat_id')
+    scoped_chat = is_saved_chat_id(chat_id) or (
+        is_temporary_chat_id(chat_id) and bool(get_temporary_chat_session_id(chat_id))
+    )
+    return (
+        isinstance(machine_id, str)
+        and machine_id.startswith('tether:')
+        and connection.get('owner_id') == user.id
+        and scoped_chat
+        and {'browser_tabs', 'browser_snapshot'} <= {spec.get('name') for spec in specs}
+        and not any(spec.get('name') == 'browser_open' for spec in specs)
+    )
+"""
+
+BROWSER_OPEN_SPEC = """    station_browser_open = _station_browser_open_allowed(
+        machine_id, connection, user, specs, extra_params.get('__metadata__', {})
+    )
+    if station_browser_open:
+        specs = [*specs, {
+            'name': 'browser_open',
+            'description': (
+                'Open a URL in a new browser session on the selected Tether device. '
+                'Requires approval because it changes the device state. Returns only the session ID and mode.'
+            ),
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'url': {
+                        'type': 'string',
+                        'description': 'Absolute HTTP(S) URL without embedded credentials (maximum 2048 characters).',
+                    },
+                },
+                'required': ['url'],
+                'additionalProperties': False,
+            },
+        }]
+"""
+
+BROWSER_OPEN_CALL = """                if fn_name == 'browser_open' and station_browser_open:
+                    target = _station_browser_open_target(kwargs.get('url'))
+                    if target is None or set(kwargs) != {'url'}:
+                        return {'status': 'invalid_url'}
+                    call_metadata = {**metadata, 'machine_id': machine_id}
+                    try:
+                        async with asyncio.timeout(30):
+                            browser_session = await get_machine_json(
+                                request, user, call_metadata, '/browser/sessions',
+                                method='POST', body={'url': target},
+                            )
+                    except Exception:
+                        return {'status': 'unavailable'}
+                    opened = _station_browser_open_result(browser_session)
+                    if opened.get('status') != 'opened':
+                        return opened
+                    if (
+                        opened['mode'] == 'proxy'
+                        and os.getenv('AI_STATION_WEBUI_TETHER_BROWSER_MODE', 'chrome').lower() == 'chrome'
+                        and isinstance(browser_session, dict)
+                        and browser_session.get('chrome_available') is True
+                    ):
+                        session_id = opened['session_id']
+                        try:
+                            async with asyncio.timeout(30):
+                                upgraded = await get_machine_json(
+                                    request, user, call_metadata,
+                                    f'/browser/sessions/{session_id}', method='PATCH',
+                                    body={'mode': 'chrome'},
+                                )
+                        except Exception:
+                            upgraded = None
+                        if (
+                            isinstance(upgraded, dict)
+                            and upgraded.get('id') == session_id
+                            and upgraded.get('mode') == 'chrome'
+                            and isinstance(upgraded.get('token'), str)
+                            and upgraded.get('token')
+                        ):
+                            browser_session = upgraded
+                            opened = _station_browser_open_result(browser_session)
+                    if opened.get('mode') == 'proxy':
+                        opened['notice'] = (
+                            'The session is in Proxy mode; browser actions are unavailable. '
+                            'Switch this session to Chrome in the Browser mode menu, or use Desktop.'
+                        )
+                    return opened
+"""
+
+MACHINE_TOOLS_ANCHOR = "    specs = server_data.get('specs', [])\n"
+MACHINE_CALL_ANCHOR = "                if fn_name == 'display_file':\n                    params.pop('page', None)\n"
+
+
+def patch_machine_browser_open(source: str) -> str:
+    if (
+        source.count(TOOLS_IMPORT) != 1
+        or source.count(TOOLS_URL_IMPORT) != 1
+        or source.count(TOOLS_CHAT_ID_IMPORT) != 1
+    ):
+        raise ValueError("Unexpected Open WebUI machine tool imports")
+    source = source.replace(
+        TOOLS_IMPORT,
+        "from open_webui.utils.machines import get_machine_json, is_machine_ref\n",
+    )
+    source = source.replace(TOOLS_URL_IMPORT, "from urllib.parse import quote, urlencode, urlsplit\n")
+    source = source.replace(
+        TOOLS_CHAT_ID_IMPORT,
+        "from open_webui.utils.chat_id import get_temporary_chat_session_id, is_saved_chat_id, is_temporary_chat_id\n",
+    )
+    source = insert_after(
+        source,
+        "from open_webui.utils.machines import get_machine_json, is_machine_ref\n",
+        BROWSER_OPEN_HELPERS,
+    )
+    source = insert_after(source, MACHINE_TOOLS_ANCHOR, BROWSER_OPEN_SPEC)
+    source = insert_after(source, MACHINE_CALL_ANCHOR, BROWSER_OPEN_CALL)
+    ast.parse(source)
+    return source
+
 TOOLS = """    if not system_prompt:
         system_prompt = server_data.get('system_prompt')
 """
@@ -188,7 +350,10 @@ if __name__ == "__main__":
         (root / "main.py", CHAT, RESTORE),
         (root / "utils" / "tools.py", TOOLS, GUIDANCE),
     ):
-        path.write_text(insert_after(path.read_text(encoding="utf-8"), anchor, change), encoding="utf-8")
+        source = insert_after(path.read_text(encoding="utf-8"), anchor, change)
+        if path.name == "tools.py":
+            source = patch_machine_browser_open(source)
+        path.write_text(source, encoding="utf-8")
     machines = root / "routers" / "machines.py"
     router = insert_after(machines.read_text(encoding="utf-8"), "import logging\n", "import os\n")
     if router.count(PROXY) != 1:

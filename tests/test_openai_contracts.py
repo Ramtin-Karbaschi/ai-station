@@ -120,6 +120,128 @@ class ComputerUseContractTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("verify completed actions", browser_prompt)
         self.assertEqual(namespace["discover"]("server", [], {"system_prompt": "Tool scope."}), "Tool scope.")
 
+    def test_browser_open_is_owner_and_chat_scoped_and_requires_browser_tools(self) -> None:
+        import textwrap
+        from urllib.parse import urlsplit
+
+        namespace = {
+            "re": re,
+            "urlsplit": urlsplit,
+            "is_saved_chat_id": lambda value: bool(value) and not value.startswith(
+                ("temporary:", "local:", "channel:", "folder:")
+            ),
+            "is_temporary_chat_id": lambda value: isinstance(value, str) and value.startswith(
+                ("temporary:", "local:")
+            ),
+            "get_temporary_chat_session_id": lambda value: value.split(":", 1)[1] if ":" in value else None,
+        }
+        exec(patch_computer_use.BROWSER_OPEN_HELPERS, namespace)
+        allowed = namespace["_station_browser_open_allowed"]
+        owner = SimpleNamespace(id="owner")
+        browser_specs = [{"name": "browser_tabs"}, {"name": "browser_snapshot"}]
+        self.assertTrue(allowed("tether:device", {"owner_id": "owner"}, owner, browser_specs, {"chat_id": "saved-chat"}))
+        self.assertTrue(allowed("tether:device", {"owner_id": "owner"}, owner, browser_specs, {"chat_id": "temporary:session"}))
+        self.assertFalse(allowed("tether:device", {"owner_id": "other"}, owner, browser_specs, {"chat_id": "saved-chat"}))
+        self.assertFalse(allowed("server:device", {"owner_id": "owner"}, owner, browser_specs, {"chat_id": "saved-chat"}))
+        self.assertFalse(allowed("tether:device", {"owner_id": "owner"}, owner, [{"name": "browser_tabs"}], {"chat_id": "saved-chat"}))
+        self.assertFalse(allowed("tether:device", {"owner_id": "owner"}, owner, browser_specs, {}))
+        self.assertFalse(allowed("tether:device", {"owner_id": "owner"}, owner, [*browser_specs, {"name": "browser_open"}], {"chat_id": "saved-chat"}))
+
+        machine_tools_source = """import os
+import re
+from urllib.parse import quote, urlencode
+from open_webui.utils.machines import is_machine_ref
+from open_webui.utils.chat_id import is_saved_chat_id, is_temporary_chat_id
+async def get_machine_tools(request, machine_id, user, extra_params):
+    specs = server_data.get('specs', [])
+    if not specs:
+        raise RuntimeError('no tools')
+    for spec in specs:
+        async def make_tool_function():
+            async def tool_function(**kwargs):
+                params = dict(kwargs)
+                if fn_name == 'display_file':
+                    params.pop('page', None)
+                return await execute_tool_server(params=params)
+            return tool_function
+"""
+        patched = patch_computer_use.patch_machine_browser_open(machine_tools_source)
+        self.assertIn("{'browser_tabs', 'browser_snapshot'} <=", patched)
+        self.assertIn("extra_params.get('__metadata__', {})", patched)
+        self.assertIn("if fn_name == 'browser_open' and station_browser_open:", patched)
+        self.assertIn("browser_session = await get_machine_json(", patched)
+        self.assertIn("request, user, call_metadata, '/browser/sessions'", patched)
+
+        for target in (
+            "https://example.com/path?q=1",
+            "http://127.0.0.1:8080/",
+        ):
+            self.assertEqual(namespace["_station_browser_open_target"](target), target)
+        for target in (
+            "javascript:alert(1)", "file:///etc/passwd", "https://user:pass@example.com",
+            "https://example.com:99999", "https://example.com/has space", "https://example.com\\\\evil",
+            "https://example.com/" + "a" * 2048,
+        ):
+            self.assertIsNone(namespace["_station_browser_open_target"](target), target)
+
+        branch = textwrap.indent(textwrap.dedent(patch_computer_use.BROWSER_OPEN_CALL), "    ")
+        source = "async def invoke(request, user, metadata, machine_id, kwargs):\n" + branch + "\n    return await execute_tool_server()\n"
+        calls = []
+
+        async def get_machine_json(request, user, metadata, path, *, method="GET", body=None):
+            calls.append((metadata, path, method, body))
+            if method == "POST":
+                return {"id": "a" * 32, "mode": "proxy", "chrome_available": True, "token": "secret"}
+            return {"id": "a" * 32, "mode": "chrome", "token": "secret"}
+
+        runtime = {
+            **namespace,
+            "asyncio": asyncio,
+            "os": os,
+            "station_browser_open": True,
+            "fn_name": "browser_open",
+            "execute_tool_server": AsyncMock(return_value={"status": "native"}),
+            "get_machine_json": get_machine_json,
+        }
+        exec(source, runtime)
+        result = asyncio.run(
+            runtime["invoke"]("request", owner, {"chat_id": "saved-chat"}, "tether:device", {"url": "https://example.com"})
+        )
+        self.assertEqual(result, {"status": "opened", "session_id": "a" * 32, "mode": "chrome"})
+        self.assertNotIn("token", result)
+        self.assertEqual(calls[0][1:], ("/browser/sessions", "POST", {"url": "https://example.com"}))
+        self.assertEqual(calls[1][1:], (f"/browser/sessions/{'a' * 32}", "PATCH", {"mode": "chrome"}))
+        self.assertEqual(calls[0][0], {"chat_id": "saved-chat", "machine_id": "tether:device"})
+
+        calls.clear()
+        runtime["station_browser_open"] = False
+        native = asyncio.run(
+            runtime["invoke"]("request", owner, {"chat_id": "saved-chat"}, "tether:device", {"url": "https://example.com"})
+        )
+        self.assertEqual(native, {"status": "native"})
+        self.assertEqual(calls, [])
+        runtime["station_browser_open"] = True
+
+        calls.clear()
+        invalid = asyncio.run(
+            runtime["invoke"]("request", owner, {"chat_id": "saved-chat"}, "tether:device", {"url": "https://user:pass@example.com"})
+        )
+        self.assertEqual(invalid, {"status": "invalid_url"})
+        self.assertEqual(calls, [])
+
+        calls.clear()
+        async def proxy_fallback(request, user, metadata, path, *, method="GET", body=None):
+            calls.append((path, method))
+            return {"id": "b" * 32, "mode": "proxy", "chrome_available": True, "token": "secret"} if method == "POST" else None
+
+        runtime["get_machine_json"] = proxy_fallback
+        fallback = asyncio.run(
+            runtime["invoke"]("request", owner, {"chat_id": "saved-chat"}, "tether:device", {"url": "https://example.com"})
+        )
+        self.assertEqual(fallback["mode"], "proxy")
+        self.assertIn("Switch this session to Chrome", fallback["notice"])
+        self.assertEqual(calls, [("/browser/sessions", "POST"), (f"/browser/sessions/{'b' * 32}", "PATCH")])
+
     def test_browser_assets_skip_only_a_handled_auto_attempt_and_show_notice(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             build = Path(directory)
@@ -219,6 +341,7 @@ def requires_tool_approval(metadata, call, tool, params):
         cases = [
             (context, "browser_tabs", tool, {}, False),
             (context, "browser_snapshot", tool, {"session_id": "test"}, False),
+            (context, "browser_open", tool, {"url": "https://example.com"}, True),
             (context, "browser_tabs", tool, {"action": "close"}, True),
             (context, "browser_navigate", tool, {"url": "https://example.com"}, True),
             (context, "desktop_action", tool, {}, True),
