@@ -139,7 +139,7 @@ function Read-Host {
             [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Warning,
             [System.Windows.Forms.MessageBoxDefaultButton]::Button2)
         if ($choice -eq 'Yes') { return $answer }
-        return ''
+        throw [System.OperationCanceledException]::new('Input cancelled by user.')
     }
     $dialog = New-Object System.Windows.Forms.Form
     $dialog.Text = 'AI Station input'
@@ -168,7 +168,7 @@ function Read-Host {
     $dialog.CancelButton = $cancel
     try {
         if ($dialog.ShowDialog($form) -eq 'OK') { return $input.Text }
-        return ''
+        throw [System.OperationCanceledException]::new('Input cancelled by user.')
     } finally { $dialog.Dispose() }
 }
 

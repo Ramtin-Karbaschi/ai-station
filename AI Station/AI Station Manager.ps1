@@ -343,6 +343,10 @@ function Invoke-AIStationAction {
             "51" { Start-Process "http://127.0.0.1:5678" }
             default { Write-Host "Unknown selection." -ForegroundColor Yellow; Start-Sleep -Seconds 1 }
         }
+    } catch [System.OperationCanceledException] {
+        # A cancelled desktop input must not fall through to an optional
+        # default value, such as creating a project with station models.
+        return
     } catch {
         if ($LoadOnly) { throw }
         Write-Host $_.Exception.Message -ForegroundColor Red

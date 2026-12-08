@@ -159,6 +159,21 @@ class WindowsManagerContractTests(unittest.TestCase):
         self.assertNotIn("@gmail.com", text)
         self.assertIn("local Open WebUI account", text)
 
+    def test_control_center_cancel_does_not_use_optional_defaults(self) -> None:
+        manager = MANAGER.read_text(encoding="utf-8")
+        control_center = (
+            ROOT / "AI Station/AI Station Control Center.ps1"
+        ).read_text(encoding="utf-8")
+        self.assertEqual(manager.count("OperationCanceledException"), 1)
+        self.assertEqual(control_center.count("OperationCanceledException"), 2)
+        self.assertIn("} catch [System.OperationCanceledException] {", manager)
+        self.assertIn(
+            '$models = (Read-Host "Models CSV [station default]").Trim()',
+            manager,
+        )
+        self.assertIn("return $input.Text", control_center)
+        self.assertNotIn("return ''", control_center)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
