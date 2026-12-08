@@ -15,7 +15,7 @@ calling the workflow complete.
 Windows OpenCode Desktop / WSL terminal
         |
         v
-OpenCode 1.18.19 server in WSL, user aidev, 127.0.0.1:4096
+OpenCode 1.19.6 server in WSL, user aidev, 127.0.0.1:4096
         |
         +--> read / edit / bash / LSP / skills in the project worktree
         |

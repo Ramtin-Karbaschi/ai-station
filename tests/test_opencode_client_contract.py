@@ -127,7 +127,7 @@ class OpenCodeClientContractTests(unittest.TestCase):
         self.assertIn("/usr/local/bin/code", installer)
         self.assertIn("Microsoft VS Code/bin/code", installer)
         self.assertIn("npm audit --audit-level=high", installer)
-        self.assertEqual(toolchain["vscode_extension"], "sst-dev.opencode@0.0.13")
+        self.assertEqual(toolchain["vscode_extension"], "sst-dev.opencode@1.0.1")
 
     def test_cli_dispatcher_delegates_opencode_to_a_module(self) -> None:
         dispatcher = (ROOT / "scripts/ai").read_text(encoding="utf-8")
