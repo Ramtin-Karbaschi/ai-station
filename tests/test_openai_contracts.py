@@ -165,9 +165,13 @@ async def get_machine_tools(request, machine_id, user, extra_params):
                 return await execute_tool_server(params=params)
             return tool_function
 """
-        patched = patch_computer_use.patch_machine_browser_open(machine_tools_source)
+        patched = patch_computer_use.patch_machine_pause(
+            patch_computer_use.patch_machine_browser_open(machine_tools_source)
+        )
         self.assertIn("{'browser_tabs', 'browser_snapshot'} <=", patched)
         self.assertIn("extra_params.get('__metadata__', {})", patched)
+        self.assertIn("await _station_computer_use_paused(", patched)
+        self.assertIn("'status': 'paused'", patched)
         self.assertIn("if fn_name == 'browser_open' and station_browser_open:", patched)
         self.assertIn("browser_session = await get_machine_json(", patched)
         self.assertIn("request, user, call_metadata, '/browser/sessions'", patched)
@@ -242,6 +246,39 @@ async def get_machine_tools(request, machine_id, user, extra_params):
         self.assertIn("Switch this session to Chrome", fallback["notice"])
         self.assertEqual(calls, [("/browser/sessions", "POST"), (f"/browser/sessions/{'b' * 32}", "PATCH")])
 
+    async def test_pause_flag_is_owner_and_saved_chat_scoped(self) -> None:
+        chat = SimpleNamespace(user_id="owner", chat={"ai_station_computer_use_paused": True})
+        chats = SimpleNamespace(
+            get_chat_by_id=AsyncMock(return_value=chat),
+            has_chat_access=AsyncMock(return_value=True),
+        )
+        namespace = {
+            "Chats": chats,
+            "is_saved_chat_id": lambda value: value == "saved-chat",
+            "json": json,
+        }
+        exec(patch_computer_use.MACHINE_PAUSE_HELPERS, namespace)
+        paused = namespace["_station_computer_use_paused"]
+        owner = SimpleNamespace(id="owner")
+        self.assertTrue(await paused(owner, {"chat_id": "saved-chat"}))
+        self.assertTrue(await paused(SimpleNamespace(id="other"), {"chat_id": "saved-chat"}))
+        chat.chat = {"ai_station_computer_use_paused": False}
+        self.assertFalse(await paused(SimpleNamespace(id="other"), {"chat_id": "saved-chat"}))
+        chats.has_chat_access.return_value = False
+        self.assertTrue(await paused(SimpleNamespace(id="stranger"), {"chat_id": "saved-chat"}))
+        self.assertFalse(await paused(owner, {"chat_id": "temporary:session"}))
+        self.assertFalse(await paused(owner, {"chat_id": "saved-chat"}))
+        chats.get_chat_by_id.return_value = None
+        self.assertTrue(await paused(owner, {"chat_id": "saved-chat"}))
+
+    def test_computer_use_controls_write_only_chat_scoped_pause_flag(self) -> None:
+        script = patch_computer_use.COMPUTER_USE_CONTROL_SCRIPT
+        self.assertIn("^\\/c\\/([0-9a-f]", script)
+        self.assertIn("/api/v1/chats/${encodeURIComponent(id)}", script)
+        self.assertIn("method, headers, credentials: 'same-origin'", script)
+        self.assertIn("{ chat: { ai_station_computer_use_paused: !paused } }", script)
+        self.assertIn("In-flight actions may finish.", script)
+
     def test_browser_assets_skip_only_a_handled_auto_attempt_and_show_notice(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             build = Path(directory)
@@ -264,7 +301,30 @@ async def get_machine_tools(request, machine_id, user, extra_params):
             ui_source = ui.read_text(encoding="utf-8")
             self.assertIn('r(Y,ye.ai_station_browser_notice)', ui_source)
             self.assertIn('dl(e(ee),e(K).id,{mode:ce,url:e(xe)})', ui_source)
+
+    def test_computer_use_control_assets_are_chat_scoped_and_replayable(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            build = Path(directory)
+            (build / "_app" / "immutable").mkdir(parents=True)
+            index = build / "index.html"
+            index.write_text('import("/_app/immutable/entry/start.js")</body>', encoding="utf-8")
+            patch_computer_use.patch_computer_use_controls(build)
+            first = index.read_text(encoding="utf-8")
+            patch_computer_use.patch_computer_use_controls(build)
+            self.assertEqual(first, index.read_text(encoding="utf-8"))
+            script = (build / "ai-station-computer-use.js").read_text(encoding="utf-8")
+            self.assertIn("machine_id?.startsWith('tether:')", script)
+            self.assertIn("panel.hidden = true;\n      document.body.appendChild(panel)", script)
+            self.assertIn("^\\/c\\/([0-9a-f]", script)
+            self.assertIn("panel.hidden = true", script)
+            self.assertIn("if (generation !== requestGeneration || activeId !== id) return", script)
+            self.assertIn("In-flight actions may finish.", script)
+            self.assertIn("/api/v1/chats/${encodeURIComponent(id)}", script)
+            self.assertIn("{ chat: { ai_station_computer_use_paused: !paused } }", script)
+            self.assertEqual(len(list((build / "_app").glob("station-*/immutable"))), 1)
             self.assertNotIn("station-0123456789abcdef", index.read_text(encoding="utf-8"))
+            self.assertIn("ai-station-computer-use.js", index.read_text(encoding="utf-8"))
+            self.assertIn("Resume computer use", (build / "ai-station-computer-use.js").read_text(encoding="utf-8"))
             self.assertEqual(len(list(build.glob("_app/station-*/immutable"))), 1)
 
 

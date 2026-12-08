@@ -31,10 +31,10 @@ RESTORE = """
 """
 
 TOOLS_IMPORT = "from open_webui.utils.machines import is_machine_ref\n"
+CHAT_MODEL_IMPORT = "from open_webui.models.chats import Chats\n"
 TOOLS_URL_IMPORT = "from urllib.parse import quote, urlencode\n"
 TOOLS_CHAT_ID_IMPORT = "from open_webui.utils.chat_id import is_saved_chat_id, is_temporary_chat_id\n"
 BROWSER_OPEN_HELPERS = r"""
-
 def _station_browser_open_target(value):
     if (
         not isinstance(value, str)
@@ -164,6 +164,33 @@ BROWSER_OPEN_CALL = """                if fn_name == 'browser_open' and station_
 
 MACHINE_TOOLS_ANCHOR = "    specs = server_data.get('specs', [])\n"
 MACHINE_CALL_ANCHOR = "                if fn_name == 'display_file':\n                    params.pop('page', None)\n"
+MACHINE_INVOKE_ANCHOR = MACHINE_CALL_ANCHOR
+PAUSE_GATE = """                if machine_id.startswith('tether:') and await _station_computer_use_paused(
+                    user, extra_params.get('__metadata__', {})
+                ):
+                    return {'status': 'paused', 'message': 'Computer use is paused for this chat. Resume it in the chat controls.'}
+"""
+MACHINE_PAUSE_HELPERS = r"""
+async def _station_computer_use_paused(user, metadata):
+    chat_id = metadata.get('chat_id') if isinstance(metadata, dict) else None
+    if not is_saved_chat_id(chat_id):
+        return False
+    chat = await Chats.get_chat_by_id(chat_id)
+    if not chat:
+        return True
+    if (
+        getattr(chat, 'user_id', None) != getattr(user, 'id', None)
+        and not await Chats.has_chat_access(chat_id, user, permission='read', chat=chat)
+    ):
+        return True
+    value = getattr(chat, 'chat', None)
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except (TypeError, ValueError):
+            return True
+    return isinstance(value, dict) and value.get('ai_station_computer_use_paused') is True
+"""
 
 
 def patch_machine_browser_open(source: str) -> str:
@@ -189,6 +216,33 @@ def patch_machine_browser_open(source: str) -> str:
     )
     source = insert_after(source, MACHINE_TOOLS_ANCHOR, BROWSER_OPEN_SPEC)
     source = insert_after(source, MACHINE_CALL_ANCHOR, BROWSER_OPEN_CALL)
+    ast.parse(source)
+    return source
+
+
+def patch_machine_pause(source: str) -> str:
+    if "_station_computer_use_paused" in source or source.count(MACHINE_INVOKE_ANCHOR) != 1:
+        raise ValueError("Unexpected or already patched Open WebUI machine tool function")
+    if CHAT_MODEL_IMPORT not in source:
+        machine_import = "from open_webui.utils.machines import get_machine_json, is_machine_ref\n"
+        if machine_import not in source:
+            machine_import = "from open_webui.utils.machines import is_machine_ref\n"
+        source = insert_after(source, machine_import, CHAT_MODEL_IMPORT)
+    if "import json\n" not in source:
+        source = insert_after(source, CHAT_MODEL_IMPORT, "import json\n")
+    if "is_saved_chat_id" not in source:
+        chat_import = next(
+            (line for line in source.splitlines(keepends=True) if line.startswith("from open_webui.utils.chat_id import ")),
+            None,
+        )
+        if not chat_import:
+            raise ValueError("Unexpected Open WebUI chat ID import")
+        source = source.replace(
+            chat_import,
+            chat_import.replace(" import ", " import is_saved_chat_id, ", 1),
+        )
+    source = insert_after(source, CHAT_MODEL_IMPORT, MACHINE_PAUSE_HELPERS)
+    source = insert_after(source, MACHINE_INVOKE_ANCHOR, PAUSE_GATE)
     ast.parse(source)
     return source
 
@@ -220,8 +274,14 @@ GUIDANCE = """
         if 'desktop_screenshot' in tool_names:
             guidance.append(
                 "For the visible Windows desktop, first inspect a fresh desktop_screenshot. Confirm "
-                "the intended app or window before clicking or typing. Inspect the result after an "
+                "the intended app or window before clicking or typing, including after computer use "
+                "has been resumed. Inspect the result after an "
                 "action that changes the active window or page."
+            )
+        if 'browser_snapshot' in tool_names:
+            guidance.append(
+                "After computer use has been resumed, take a fresh browser_snapshot before acting "
+                "on the page."
             )
         if 'list_files' in tool_names:
             guidance.append(
@@ -301,6 +361,79 @@ BROWSER_API_SHA256 = "7611058e08d300631a1d481bea550389eba07a5ac873611e814139f86f
 BROWSER_RETRY = 'if(!n.chrome_available||n.mode==="chrome")return n;'
 BROWSER_NOTICE = 'r(K,ye),r(xe,ye.url),r(Se,ye.url),'
 
+COMPUTER_USE_CONTROL_SCRIPT = r"""(() => {
+  const chatId = () => {
+    const match = location.pathname.match(/^\/c\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/?$/i);
+    return match ? match[1] : null;
+  };
+  const token = () => localStorage.getItem('token') || '';
+  let panel, activeId = null, requestGeneration = 0, busy = false;
+  const request = async (id, method, body) => {
+    const headers = { 'Authorization': `Bearer ${token()}` };
+    if (body) headers['Content-Type'] = 'application/json';
+    const response = await fetch(`/api/v1/chats/${encodeURIComponent(id)}`, {
+      method, headers, credentials: 'same-origin',
+      ...(body ? { body: JSON.stringify(body) } : {})
+    });
+    if (!response.ok) throw new Error(`Chat control failed (${response.status})`);
+    return response.json();
+  };
+  const show = async (id, generation) => {
+    try {
+      const chat = await request(id, 'GET');
+      if (generation !== requestGeneration || activeId !== id) return;
+      if (!chat?.chat?.machine_id?.startsWith('tether:')) return;
+      panel.hidden = false;
+      render(id, chat?.chat?.ai_station_computer_use_paused === true);
+    } catch (_) { if (generation === requestGeneration) panel.hidden = true; }
+  };
+  const render = (id, paused) => {
+    panel.querySelector('[data-status]').textContent = paused
+      ? 'Paused. In-flight actions may finish.' : 'Computer use is active.';
+    panel.querySelector('[data-toggle]').textContent = paused ? 'Resume computer use' : 'Pause computer use';
+    panel.querySelector('[data-toggle]').onclick = async () => {
+      if (busy) return;
+      busy = true;
+      const generation = requestGeneration;
+      const button = panel.querySelector('[data-toggle]');
+      button.disabled = true;
+      panel.querySelector('[data-status]').textContent = 'Saving…';
+      try {
+        await request(id, 'POST', { chat: { ai_station_computer_use_paused: !paused } });
+        if (generation === requestGeneration && activeId === id) render(id, !paused);
+      } catch (error) {
+        if (generation === requestGeneration && activeId === id) panel.querySelector('[data-status]').textContent = error.message;
+      } finally { button.disabled = false; busy = false; }
+    };
+  };
+  const refresh = () => { if (activeId && !busy) show(activeId, requestGeneration); };
+  const mount = () => {
+    if (!panel) {
+      panel = document.createElement('section');
+      panel.setAttribute('aria-label', 'Computer use controls');
+      Object.assign(panel.style, { position: 'fixed', zIndex: '9999', bottom: '88px', right: '16px',
+        padding: '10px 12px', borderRadius: '10px', background: 'var(--color-gray-900, #222)',
+        color: 'var(--color-gray-100, #fff)', boxShadow: '0 2px 12px #0005', font: '13px sans-serif' });
+      panel.innerHTML = '<div data-status role="status" style="margin-bottom:8px"></div><button data-toggle type="button"></button>';
+      panel.querySelector('button').style.cssText = 'border:0;border-radius:6px;padding:6px 10px';
+      panel.hidden = true;
+      document.body.appendChild(panel);
+    }
+    const id = chatId();
+    if (id === activeId) return;
+    activeId = id;
+    requestGeneration += 1;
+    panel.hidden = true;
+    if (id) show(id, requestGeneration);
+  };
+  const pushState = history.pushState;
+  history.pushState = function(...args) { const result = pushState.apply(this, args); mount(); return result; };
+  addEventListener('popstate', mount);
+  new MutationObserver(mount).observe(document.documentElement, { childList: true, subtree: true });
+  setInterval(refresh, 5000);
+  mount();
+})();"""
+
 
 def patch_browser_assets(build: Path) -> None:
     api = build / BROWSER_API_CHUNK
@@ -336,6 +469,31 @@ def patch_browser_assets(build: Path) -> None:
     index.write_text(html.replace(asset_prefixes.pop(), f"/_app/{version}/immutable/"), encoding="utf-8")
 
 
+def patch_computer_use_controls(build: Path) -> None:
+    script_name = "ai-station-computer-use.js"
+    (build / script_name).write_text(COMPUTER_USE_CONTROL_SCRIPT, encoding="utf-8")
+    index = build / "index.html"
+    html = index.read_text(encoding="utf-8")
+    script_tag = f'<script defer src="/{script_name}"></script>'
+    if script_tag not in html:
+        html = html.replace("</body>", script_tag + "</body>") if "</body>" in html else html + script_tag
+    asset_prefixes = set(re.findall(r'import\("(/_app/(?:station-[0-9a-f]{16}/)?immutable/)entry/', html))
+    if len(asset_prefixes) != 1:
+        raise ValueError("Unexpected Open WebUI frontend entry points for Computer Use controls")
+    asset_prefix = asset_prefixes.pop()
+    canonical_html = html.replace(asset_prefix, "/_app/immutable/")
+    version = "station-" + hashlib.sha256((canonical_html + COMPUTER_USE_CONTROL_SCRIPT).encode()).hexdigest()[:16]
+    asset_path = build / "_app" / version
+    if asset_path.exists():
+        immutable = asset_path / "immutable"
+        if not immutable.is_symlink() or immutable.resolve() != (build / "_app" / "immutable").resolve():
+            raise ValueError("Unexpected existing Computer Use asset alias")
+    else:
+        asset_path.mkdir(parents=True)
+        (asset_path / "immutable").symlink_to("../immutable", target_is_directory=True)
+    index.write_text(html.replace(asset_prefix, f"/_app/{version}/immutable/"), encoding="utf-8")
+
+
 def insert_after(source: str, anchor: str, change: str) -> str:
     if source.count(anchor) != 1 or change in source:
         raise ValueError(f"Unexpected Open WebUI source near {anchor.strip().splitlines()[0]}")
@@ -353,6 +511,7 @@ if __name__ == "__main__":
         source = insert_after(path.read_text(encoding="utf-8"), anchor, change)
         if path.name == "tools.py":
             source = patch_machine_browser_open(source)
+            source = patch_machine_pause(source)
         path.write_text(source, encoding="utf-8")
     machines = root / "routers" / "machines.py"
     router = insert_after(machines.read_text(encoding="utf-8"), "import logging\n", "import os\n")
@@ -360,4 +519,6 @@ if __name__ == "__main__":
         raise ValueError("Unexpected Open WebUI machine proxy")
     router = router.replace(PROXY, START_CHROME + PROXY)
     machines.write_text(insert_after(router, BROWSER_ANCHOR, BROWSER_SELECT), encoding="utf-8")
-    patch_browser_assets(root.parents[1] / "build")
+    build = root.parents[1] / "build"
+    patch_browser_assets(build)
+    patch_computer_use_controls(build)

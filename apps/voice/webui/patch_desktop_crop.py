@@ -7,6 +7,7 @@ from pathlib import Path
 
 
 ANCHOR = "    return tools_dict, system_prompt\n"
+PAUSED_SCREENSHOT_ANCHOR = "            result = await screenshot['callable']()\n"
 TOOL = """    if (
         machine_id.startswith('tether:')
         and connection.get('owner_id') == user.id
@@ -56,6 +57,18 @@ def patch_desktop_zoom(source: str) -> str:
     if source.count(ANCHOR) != 1 or TOOL in source:
         raise ValueError("Unexpected Open WebUI machine tool layout")
     patched = source.replace(ANCHOR, TOOL + ANCHOR)
+    patched = patch_desktop_zoom_pause(patched)
+    ast.parse(patched)
+    return patched
+
+
+def patch_desktop_zoom_pause(source: str) -> str:
+    if source.count(PAUSED_SCREENSHOT_ANCHOR) != 1 or "if isinstance(result, dict) and result.get('status') == 'paused':" in source:
+        raise ValueError("Unexpected or already gated Open WebUI desktop crop tool")
+    pause_check = """            if isinstance(result, dict) and result.get('status') == 'paused':
+                return result
+"""
+    patched = source.replace(PAUSED_SCREENSHOT_ANCHOR, PAUSED_SCREENSHOT_ANCHOR + pause_check)
     ast.parse(patched)
     return patched
 
