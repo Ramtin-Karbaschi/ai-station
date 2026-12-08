@@ -173,6 +173,13 @@ and select your connected Tether device. Use its Desktop or Browser panel and
 the usual tool approval controls. The device selection determines which tools
 are available to that chat.
 
+In a saved Tether chat, use **Pause computer use** or **Resume computer use**
+to control new model-initiated Browser and Desktop calls for that chat. A call
+already in progress may finish. Pausing leaves manual Browser use and other
+chats available. After resuming, inspect a fresh Browser snapshot or Desktop
+screenshot before continuing. Tab selection and closing apply to tabs in that
+chat's Browser session and use the usual approval controls.
+
 Use the Browser panel for tabs opened through that chat's browser session.
 Use Desktop for an already-open window on the paired Windows desktop.
 Tether's approved running-Chrome connection can open a session tab using
