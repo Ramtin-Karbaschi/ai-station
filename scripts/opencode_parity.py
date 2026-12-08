@@ -6,10 +6,15 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+LIVE_ACCEPTANCE_PHASES = ("coding", "PDF attachment", "website and preview")
+LIVE_ACCEPTANCE_OVERHEAD_SECONDS = 150
+
+
+def live_acceptance_timeout(per_phase_timeout: int) -> int:
+    return len(LIVE_ACCEPTANCE_PHASES) * per_phase_timeout + LIVE_ACCEPTANCE_OVERHEAD_SECONDS
 
 
 def main() -> int:
@@ -20,7 +25,7 @@ def main() -> int:
     args = parser.parse_args()
 
     doctor_process = subprocess.run(
-        [sys.executable, str(ROOT / "scripts/opencode_doctor.py"), "--json"],
+        [str(ROOT / "scripts/ai"), "opencode", "doctor", "--json"],
         capture_output=True,
         text=True,
         timeout=60,
@@ -33,21 +38,33 @@ def main() -> int:
 
     live_status = "not_run"
     live_output = ""
+    live_timed_out = False
     if args.live and doctor_process.returncode == 0:
-        live = subprocess.run(
-            [
-                str(ROOT / "scripts/ai"),
-                "opencode",
-                "acceptance",
-                "--timeout",
-                str(args.timeout),
-            ],
-            capture_output=True,
-            text=True,
-            timeout=args.timeout + 90,
-        )
-        live_status = "passed" if live.returncode == 0 else "failed"
-        live_output = (live.stdout + live.stderr).strip()
+        overall_timeout = live_acceptance_timeout(args.timeout)
+        command = [
+            str(ROOT / "scripts/ai"),
+            "opencode",
+            "acceptance",
+            "--timeout",
+            str(args.timeout),
+        ]
+        try:
+            live = subprocess.run(
+                command,
+                capture_output=True,
+                text=True,
+                timeout=overall_timeout,
+            )
+            returncode = live.returncode
+            live_output = (live.stdout + live.stderr).strip()
+        except subprocess.TimeoutExpired:
+            returncode = 124
+            live_timed_out = True
+            live_output = (
+                f"FAIL: live acceptance exceeded its {overall_timeout}s overall deadline "
+                f"across phases: {', '.join(LIVE_ACCEPTANCE_PHASES)}."
+            )
+        live_status = "passed" if returncode == 0 else "failed"
 
     check_names = {item["name"] for item in doctor.get("checks", []) if item["passed"]}
     capabilities = [
@@ -80,6 +97,8 @@ def main() -> int:
         "intentional_non_equivalents": non_equivalents,
     }
     if args.json:
+        if live_timed_out:
+            result["live_acceptance_error"] = live_output
         print(json.dumps(result, indent=2))
     else:
         print(f"OpenCode agentic-development contract: {result['status']}")

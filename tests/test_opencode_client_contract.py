@@ -1,9 +1,16 @@
 from __future__ import annotations
 
 import json
+import io
 import re
+import subprocess
+import sys
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import Mock, patch
+
+from scripts import opencode_parity
 
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE_DIR = ROOT / "config/clients/opencode"
@@ -179,6 +186,32 @@ class OpenCodeClientContractTests(unittest.TestCase):
         self.assertIn("Proprietary editor tab completion is out of scope.", parity)
         self.assertIn("Cloud-hosted background agents are out of scope", parity)
         self.assertIn('"acceptance"', parity)
+
+    def test_parity_uses_cli_doctor_and_reports_overall_live_timeout(self) -> None:
+        self.assertEqual(len(opencode_parity.LIVE_ACCEPTANCE_PHASES), 3)
+        self.assertEqual(opencode_parity.live_acceptance_timeout(10), 180)
+        doctor = Mock(returncode=0, stdout=json.dumps({"checks": []}), stderr="")
+        calls = [
+            doctor,
+            subprocess.TimeoutExpired(cmd=["ai", "opencode", "acceptance"], timeout=180),
+        ]
+        output = io.StringIO()
+        with patch.object(opencode_parity.subprocess, "run", side_effect=calls) as run:
+            with patch.object(
+                sys, "argv", ["opencode_parity.py", "--live", "--json", "--timeout", "10"]
+            ):
+                with redirect_stdout(output):
+                    exit_code = opencode_parity.main()
+        report = json.loads(output.getvalue())
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(report["status"], "not_ready")
+        self.assertEqual(report["live_acceptance"], "failed")
+        self.assertIn("180s overall deadline", report["live_acceptance_error"])
+        self.assertEqual(
+            run.call_args_list[0].args[0],
+            [str(ROOT / "scripts/ai"), "opencode", "doctor", "--json"],
+        )
+        self.assertEqual(run.call_args_list[1].kwargs["timeout"], 180)
 
     def test_managed_assets_remove_obsolete_compaction_hacks(self) -> None:
         manager = (ROOT / "scripts/opencode_config.py").read_text(encoding="utf-8")
