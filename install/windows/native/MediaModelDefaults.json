@@ -1,0 +1,613 @@
+{
+  "models": [
+    {
+      "id": "experimental-comfyui-music3-dit-int8",
+      "destination": "models/comfyui/diffusion_models/minimax_music3_dit_int8_convrot.safetensors",
+      "filename": "diffusion_models/minimax_music3_dit_int8_convrot.safetensors",
+      "profiles": [
+        "experimental-comfyui"
+      ],
+      "repo_id": "Comfy-Org/MiniMax-Music-3",
+      "required_for_runtime": false,
+      "revision": "6baad88896848433857c170ba4f05d2ea9d5f218",
+      "revision_is_immutable": true,
+      "role": "experimental_comfyui_music3_dit",
+      "sha256": "d6b959633e69899f99f3a92d6741c0fe79f26958a30811e50e372ef978b24d5f",
+      "size_bytes": 2502161682,
+      "operator_retained": true
+    },
+    {
+      "id": "experimental-comfyui-music3-text-encoder-int8",
+      "destination": "models/comfyui/text_encoders/minimax_music3_text_encoder_pruned_int8_convrot.safetensors",
+      "filename": "text_encoders/minimax_music3_text_encoder_pruned_int8_convrot.safetensors",
+      "profiles": [
+        "experimental-comfyui"
+      ],
+      "repo_id": "Comfy-Org/MiniMax-Music-3",
+      "required_for_runtime": false,
+      "revision": "6baad88896848433857c170ba4f05d2ea9d5f218",
+      "revision_is_immutable": true,
+      "role": "experimental_comfyui_music3_text_encoder",
+      "sha256": "010b7416d2336a08c711bc22ee65849c9623069ddb7d89bec011a75699e52014",
+      "size_bytes": 9196611886,
+      "operator_retained": true
+    },
+    {
+      "id": "experimental-comfyui-music3-vae",
+      "destination": "models/comfyui/vae/minimax_music3_dav.safetensors",
+      "filename": "vae/minimax_music3_dav.safetensors",
+      "profiles": [
+        "experimental-comfyui"
+      ],
+      "repo_id": "Comfy-Org/MiniMax-Music-3",
+      "required_for_runtime": false,
+      "revision": "6baad88896848433857c170ba4f05d2ea9d5f218",
+      "revision_is_immutable": true,
+      "role": "experimental_comfyui_music3_vae",
+      "sha256": "2a32155b769be01445fcc2a8663b910fc9e1751e18dc1c3ec528064512d9ef0c",
+      "size_bytes": 216696128,
+      "operator_retained": true
+    },
+    {
+      "id": "experimental-comfyui-h3-fl2va-int8",
+      "destination": "models/comfyui/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+      "filename": "diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+      "profiles": [
+        "experimental-comfyui"
+      ],
+      "repo_id": "Comfy-Org/MiniMax-H3",
+      "required_for_runtime": false,
+      "revision": "0f7fb980293fcc4d55c1158cbda920806682ed5d",
+      "revision_is_immutable": true,
+      "role": "experimental_comfyui_h3_fl2va",
+      "sha256": "e889202c41dafb67b10d67b97f0d8541508036a6090af23425a5c2615d03c47a",
+      "size_bytes": 20970379616,
+      "operator_retained": true
+    },
+    {
+      "id": "experimental-comfyui-h3-ref2va-int8",
+      "destination": "models/comfyui/diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+      "filename": "diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+      "profiles": [
+        "experimental-comfyui"
+      ],
+      "repo_id": "Comfy-Org/MiniMax-H3",
+      "required_for_runtime": false,
+      "revision": "0f7fb980293fcc4d55c1158cbda920806682ed5d",
+      "revision_is_immutable": true,
+      "role": "experimental_comfyui_h3_ref2va",
+      "sha256": "9255f52b6677845ad238f20dfaafa94727053694127ab7f255c048f0f9365779",
+      "size_bytes": 20970379616,
+      "operator_retained": true
+    },
+    {
+      "id": "experimental-comfyui-h3-text-encoder-nvfp4",
+      "destination": "models/comfyui/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "filename": "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "profiles": [
+        "experimental-comfyui"
+      ],
+      "repo_id": "Comfy-Org/MiniMax-H3",
+      "required_for_runtime": false,
+      "revision": "0f7fb980293fcc4d55c1158cbda920806682ed5d",
+      "revision_is_immutable": true,
+      "role": "experimental_comfyui_h3_text_encoder",
+      "sha256": "35a88d51044231fe332301d7a62aa81e3f2cba62febeb446e2c1e3e0ef76f2c6",
+      "size_bytes": 15687142551,
+      "operator_retained": true
+    },
+    {
+      "id": "experimental-comfyui-h3-video-vae",
+      "destination": "models/comfyui/vae/minimax_h3_video_vae_fp16.safetensors",
+      "filename": "vae/minimax_h3_video_vae_fp16.safetensors",
+      "profiles": [
+        "experimental-comfyui"
+      ],
+      "repo_id": "Comfy-Org/MiniMax-H3",
+      "required_for_runtime": false,
+      "revision": "0f7fb980293fcc4d55c1158cbda920806682ed5d",
+      "revision_is_immutable": true,
+      "role": "experimental_comfyui_h3_video_vae",
+      "sha256": "7c1f131492e7eddacaac9069a61b81bdd39de5cc96561e677c5eab1cdce5e522",
+      "size_bytes": 5207808496,
+      "operator_retained": true
+    },
+    {
+      "id": "experimental-comfyui-h3-audio-vae",
+      "destination": "models/comfyui/vae/minimax_h3_audio_vae_fp32.safetensors",
+      "filename": "vae/minimax_h3_audio_vae_fp32.safetensors",
+      "profiles": [
+        "experimental-comfyui"
+      ],
+      "repo_id": "Comfy-Org/MiniMax-H3",
+      "required_for_runtime": false,
+      "revision": "0f7fb980293fcc4d55c1158cbda920806682ed5d",
+      "revision_is_immutable": true,
+      "role": "experimental_comfyui_h3_audio_vae",
+      "sha256": "8e505d95dd1561d47abd43d4238fd40d9bb1ae9e147ed0a4cba778d76ae4db48",
+      "size_bytes": 605254808,
+      "operator_retained": true
+    },
+    {
+      "id": "experimental-comfyui-h3-fl2v-turbo-lora",
+      "destination": "models/comfyui/loras/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors",
+      "filename": "loras/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors",
+      "profiles": [
+        "experimental-comfyui"
+      ],
+      "repo_id": "Comfy-Org/MiniMax-H3",
+      "required_for_runtime": false,
+      "revision": "0f7fb980293fcc4d55c1158cbda920806682ed5d",
+      "revision_is_immutable": true,
+      "role": "experimental_comfyui_h3_fl2v_lora",
+      "sha256": "2339acdf19bfe123f46b971ea35d367a84adb85de43627e1eceafa5a5b2b111e",
+      "size_bytes": 1956193000,
+      "operator_retained": true
+    },
+    {
+      "id": "experimental-comfyui-h3-ref2v-turbo-lora",
+      "destination": "models/comfyui/loras/minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors",
+      "filename": "loras/minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors",
+      "profiles": [
+        "experimental-comfyui"
+      ],
+      "repo_id": "Comfy-Org/MiniMax-H3",
+      "required_for_runtime": false,
+      "revision": "0f7fb980293fcc4d55c1158cbda920806682ed5d",
+      "revision_is_immutable": true,
+      "role": "experimental_comfyui_h3_ref2v_lora",
+      "sha256": "5b9ab5ade15d0775676d01a907268a69a1468dc6033b3b0d3ded5502f3ebb84c",
+      "size_bytes": 1956193000,
+      "operator_retained": true
+    },
+    {
+      "id": "experimental-comfyui-flux2-dit-q4",
+      "destination": "models/comfyui/diffusion_models/flux2-dev-Q4_K_M.gguf",
+      "filename": "flux2-dev-Q4_K_M.gguf",
+      "profiles": [
+        "experimental-comfyui"
+      ],
+      "repo_id": "city96/FLUX.2-dev-gguf",
+      "required_for_runtime": false,
+      "revision": "ade5d688ddab0d9cf4a5b01bf4321e01c115020d",
+      "revision_is_immutable": true,
+      "role": "experimental_comfyui_flux2_dit",
+      "sha256": "fca680c7b221a713b5cf7db6cf6b33474875320ee61f4c585bc33fe391dab9a6",
+      "size_bytes": 20082414560,
+      "operator_retained": true
+    },
+    {
+      "id": "experimental-comfyui-flux2-text-encoder-fp4",
+      "destination": "models/comfyui/text_encoders/mistral_3_small_flux2_fp4_mixed.safetensors",
+      "filename": "split_files/text_encoders/mistral_3_small_flux2_fp4_mixed.safetensors",
+      "profiles": [
+        "experimental-comfyui"
+      ],
+      "repo_id": "Comfy-Org/flux2-dev",
+      "required_for_runtime": false,
+      "revision": "ab9055628ea245000e610f2aa2c96f4746093546",
+      "revision_is_immutable": true,
+      "role": "experimental_comfyui_flux2_text_encoder",
+      "sha256": "1ee1ff334d78228d73049ef0ee4fcd21c1700536b5a45c06547af057f92463a7",
+      "size_bytes": 12275678071,
+      "operator_retained": true
+    },
+    {
+      "id": "experimental-comfyui-flux2-vae",
+      "destination": "models/comfyui/vae/flux2-vae.safetensors",
+      "filename": "split_files/vae/flux2-vae.safetensors",
+      "profiles": [
+        "experimental-comfyui"
+      ],
+      "repo_id": "Comfy-Org/flux2-dev",
+      "required_for_runtime": false,
+      "revision": "ab9055628ea245000e610f2aa2c96f4746093546",
+      "revision_is_immutable": true,
+      "role": "experimental_comfyui_flux2_vae",
+      "sha256": "d64f3a68e1cc4f9f4e29b6e0da38a0204fe9a49f2d4053f0ec1fa1ca02f9c4b5",
+      "size_bytes": 336213556,
+      "operator_retained": true
+    },
+    {
+      "destination": "models/asr/qwen3-asr-1.7b-q8_0.gguf",
+      "filename": "Qwen3-ASR-1.7B-Q8_0.gguf",
+      "id": "asr-qwen3-1.7b-q8",
+      "profiles": [
+        "all"
+      ],
+      "repo_id": "ggml-org/Qwen3-ASR-1.7B-GGUF",
+      "required_for_runtime": false,
+      "revision": "36a678687ba7d07a74ca70ccb0e36902e005fb80",
+      "revision_is_immutable": true,
+      "role": "speech_to_text",
+      "sha256": "58e22d0532d4eacaf034cfac17a6fed159f37c41390c710186783be439d1fc57",
+      "size_bytes": 2165034944
+    },
+    {
+      "destination": "models/asr/mmproj-qwen3-asr-1.7b-q8_0.gguf",
+      "filename": "mmproj-Qwen3-ASR-1.7B-Q8_0.gguf",
+      "id": "asr-qwen3-1.7b-mmproj-q8",
+      "profiles": [
+        "all"
+      ],
+      "repo_id": "ggml-org/Qwen3-ASR-1.7B-GGUF",
+      "required_for_runtime": false,
+      "revision": "36a678687ba7d07a74ca70ccb0e36902e005fb80",
+      "revision_is_immutable": true,
+      "role": "speech_to_text_mmproj",
+      "sha256": "46c1d533af3f354ceb37ce855dbceff7da7fa7cf1e6a523df3b13440bd164c0d",
+      "size_bytes": 355709344
+    },
+    {
+      "id": "z-image-turbo-bf16",
+      "destination": "models/comfyui/diffusion_models/z_image_turbo_bf16.safetensors",
+      "filename": "split_files/diffusion_models/z_image_turbo_bf16.safetensors",
+      "profiles": [],
+      "repo_id": "Comfy-Org/z_image_turbo",
+      "required_for_runtime": false,
+      "revision": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+      "revision_is_immutable": true,
+      "role": "image_diffusion",
+      "sha256": "2407613050b809ffdff18a4ac99af83ea6b95443ecebdf80e064a79c825574a6",
+      "size_bytes": 12309866400
+    },
+    {
+      "id": "z-image-text-encoder-bf16",
+      "destination": "models/comfyui/text_encoders/qwen_3_4b.safetensors",
+      "filename": "split_files/text_encoders/qwen_3_4b.safetensors",
+      "profiles": [],
+      "repo_id": "Comfy-Org/z_image_turbo",
+      "required_for_runtime": false,
+      "revision": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+      "revision_is_immutable": true,
+      "role": "image_text_encoder",
+      "sha256": "6c671498573ac2f7a5501502ccce8d2b08ea6ca2f661c458e708f36b36edfc5a",
+      "size_bytes": 8044982048
+    },
+    {
+      "id": "studio-z-image-turbo-nvfp4",
+      "destination": "models/comfyui/diffusion_models/z_image_turbo_nvfp4.safetensors",
+      "filename": "split_files/diffusion_models/z_image_turbo_nvfp4.safetensors",
+      "profiles": [
+        "studio-2026"
+      ],
+      "repo_id": "Comfy-Org/z_image_turbo",
+      "required_for_runtime": false,
+      "revision": "08d04455279082882deaabc8d0d09fc914c071e1",
+      "revision_is_immutable": true,
+      "role": "studio_image_fast",
+      "sha256": "a553c889dbcb910de4c98293237573219a37007c1074a3f04576646a088bd5c8",
+      "size_bytes": 4509509600
+    },
+    {
+      "id": "studio-z-image-text-encoder-fp4",
+      "destination": "models/comfyui/text_encoders/qwen_3_4b_fp4_mixed.safetensors",
+      "filename": "split_files/text_encoders/qwen_3_4b_fp4_mixed.safetensors",
+      "profiles": [
+        "studio-2026"
+      ],
+      "repo_id": "Comfy-Org/z_image_turbo",
+      "required_for_runtime": false,
+      "revision": "08d04455279082882deaabc8d0d09fc914c071e1",
+      "revision_is_immutable": true,
+      "role": "studio_image_fast_text_encoder",
+      "sha256": "7ca32dcf07dfe7692945d80fff86e3a74cb83c6206b9b223ac6836b939bb85d6",
+      "size_bytes": 3479416193
+    },
+    {
+      "id": "studio-z-image-vae",
+      "destination": "models/comfyui/vae/ae.safetensors",
+      "filename": "split_files/vae/ae.safetensors",
+      "profiles": [
+        "studio-2026"
+      ],
+      "repo_id": "Comfy-Org/z_image_turbo",
+      "required_for_runtime": false,
+      "revision": "08d04455279082882deaabc8d0d09fc914c071e1",
+      "revision_is_immutable": true,
+      "role": "studio_image_fast_vae",
+      "sha256": "afc8e28272cd15db3919bacdb6918ce9c1ed22e96cb12c4d5ed0fba823529e38",
+      "size_bytes": 335304388
+    },
+    {
+      "id": "studio-qwen-image-edit-2511-fp8mixed",
+      "destination": "models/comfyui/diffusion_models/qwen_image_edit_2511_fp8mixed.safetensors",
+      "filename": "split_files/diffusion_models/qwen_image_edit_2511_fp8mixed.safetensors",
+      "profiles": [
+        "studio-2026"
+      ],
+      "repo_id": "Comfy-Org/Qwen-Image-Edit_ComfyUI",
+      "required_for_runtime": false,
+      "revision": "984166f60a9b1fcede5e9b9287b7a7aebc050010",
+      "revision_is_immutable": true,
+      "role": "studio_image_edit",
+      "sha256": "c9fdc158e46d3b61ef75f21ae866ca2fe808bf4a53643120d1c1e87c19280a4e",
+      "size_bytes": 20533762817
+    },
+    {
+      "id": "studio-flux2-klein-4b",
+      "destination": "models/comfyui/diffusion_models/flux-2-klein-4b.safetensors",
+      "filename": "split_files/diffusion_models/flux-2-klein-4b.safetensors",
+      "profiles": [
+        "studio-2026"
+      ],
+      "repo_id": "Comfy-Org/flux2-klein",
+      "required_for_runtime": false,
+      "revision": "5f526678002e43af5551dadb73ce2e8c91b43afe",
+      "revision_is_immutable": true,
+      "role": "studio_image_interactive",
+      "sha256": "ec3d4e733a771f61c052fb4856c48b336c55eaf2c65487c2a1faeb9bbda7a343",
+      "size_bytes": 7751105712
+    },
+    {
+      "id": "studio-flux2-klein-text-encoder-fp4",
+      "destination": "models/comfyui/text_encoders/qwen_3_4b_fp4_flux2.safetensors",
+      "filename": "split_files/text_encoders/qwen_3_4b_fp4_flux2.safetensors",
+      "profiles": [
+        "studio-2026"
+      ],
+      "repo_id": "Comfy-Org/flux2-klein",
+      "required_for_runtime": false,
+      "revision": "5f526678002e43af5551dadb73ce2e8c91b43afe",
+      "revision_is_immutable": true,
+      "role": "studio_image_interactive_text_encoder",
+      "sha256": "3eab03a77adb0ee5304a4e677d5c10ac22f9049c1d7c894adca4f8bb39206ca8",
+      "size_bytes": 3848213998
+    },
+    {
+      "id": "studio-flux2-klein-vae",
+      "destination": "models/comfyui/vae/flux2-klein-vae.safetensors",
+      "filename": "split_files/vae/flux2-vae.safetensors",
+      "profiles": [
+        "studio-2026"
+      ],
+      "repo_id": "Comfy-Org/flux2-klein",
+      "required_for_runtime": false,
+      "revision": "5f526678002e43af5551dadb73ce2e8c91b43afe",
+      "revision_is_immutable": true,
+      "role": "studio_image_interactive_vae",
+      "sha256": "868fe7b343cc8f3a19dbcfcafbc3d5f888802be3f89bd81b65b3621a066ce8f3",
+      "size_bytes": 336211292
+    },
+    {
+      "id": "studio-qwen-image-2512-fp8",
+      "destination": "models/comfyui/diffusion_models/qwen_image_2512_fp8_e4m3fn.safetensors",
+      "filename": "split_files/diffusion_models/qwen_image_2512_fp8_e4m3fn.safetensors",
+      "profiles": [
+        "studio-2026"
+      ],
+      "repo_id": "Comfy-Org/Qwen-Image_ComfyUI",
+      "required_for_runtime": false,
+      "revision": "7beb7b647f04469fbe64ba8adc2bb0d7e5e9f73f",
+      "revision_is_immutable": true,
+      "role": "studio_image_graphic",
+      "sha256": "5dc80554d5d83390046a2f4a94ece06afb7700bf7b0aaf8bde9769793875876b",
+      "size_bytes": 20430679144
+    },
+    {
+      "id": "studio-qwen-image-text-encoder-nvfp4",
+      "destination": "models/comfyui/text_encoders/qwen_2.5_vl_7b_nvfp4.safetensors",
+      "filename": "split_files/text_encoders/qwen_2.5_vl_7b_nvfp4.safetensors",
+      "profiles": [
+        "studio-2026"
+      ],
+      "repo_id": "Comfy-Org/Qwen-Image_ComfyUI",
+      "required_for_runtime": false,
+      "revision": "7beb7b647f04469fbe64ba8adc2bb0d7e5e9f73f",
+      "revision_is_immutable": true,
+      "role": "studio_image_text_encoder",
+      "sha256": "c7bb24d331f5df991bab2ce76a15195b12652e86a69a79823183c6a047407463",
+      "size_bytes": 6114433446
+    },
+    {
+      "id": "studio-qwen-image-vae",
+      "destination": "models/comfyui/vae/qwen_image_vae.safetensors",
+      "filename": "split_files/vae/qwen_image_vae.safetensors",
+      "profiles": [
+        "studio-2026"
+      ],
+      "repo_id": "Comfy-Org/Qwen-Image_ComfyUI",
+      "required_for_runtime": false,
+      "revision": "7beb7b647f04469fbe64ba8adc2bb0d7e5e9f73f",
+      "revision_is_immutable": true,
+      "role": "studio_image_vae",
+      "sha256": "a70580f0213e67967ee9c95f05bb400e8fb08307e017a924bf3441223e023d1f",
+      "size_bytes": 253806246
+    },
+    {
+      "id": "studio-ltx25-distilled-nvfp4",
+      "destination": "models/comfyui/diffusion_models/ltx-2.5-22b-distilled-transformer-nvfp4.safetensors",
+      "filename": "diffusion_models/ltx-2.5-22b-distilled-transformer-nvfp4.safetensors",
+      "profiles": [
+        "studio-2026"
+      ],
+      "repo_id": "Lightricks/LTX-2.5",
+      "required_for_runtime": false,
+      "revision": "6c7e5e573ac1667efc83407806fe9b0b93730e60",
+      "revision_is_immutable": true,
+      "role": "studio_video_fast",
+      "sha256": "4b94231e734c1950f8f6826cb8bd8715d94be5b3e04f8256ee060c5bc3886c30",
+      "size_bytes": 18721548408
+    },
+    {
+      "id": "studio-ltx25-text-encoder-int8",
+      "destination": "models/comfyui/text_encoders/gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors",
+      "filename": "text_encoders/gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors",
+      "profiles": [
+        "studio-2026"
+      ],
+      "repo_id": "Lightricks/LTX-2.5",
+      "required_for_runtime": false,
+      "revision": "6c7e5e573ac1667efc83407806fe9b0b93730e60",
+      "revision_is_immutable": true,
+      "role": "studio_video_fast_text_encoder",
+      "sha256": "6ce688a0aa98a5fa36a9f1e6c3f42152a498cc2b53ee8c15674c64244f91487f",
+      "size_bytes": 15372969374
+    },
+    {
+      "id": "studio-ltx25-video-vae",
+      "destination": "models/comfyui/vae/ltx-2.5-video-vae-bf16.safetensors",
+      "filename": "vae/ltx-2.5-video-vae-bf16.safetensors",
+      "profiles": [
+        "studio-2026"
+      ],
+      "repo_id": "Lightricks/LTX-2.5",
+      "required_for_runtime": false,
+      "revision": "6c7e5e573ac1667efc83407806fe9b0b93730e60",
+      "revision_is_immutable": true,
+      "role": "studio_video_fast_vae",
+      "sha256": "847e14ca7f3355debca0cea4eaa24ac0fbcdf0061da054ac89ca638a869ddba3",
+      "size_bytes": 1472223346
+    },
+    {
+      "id": "studio-ltx25-audio-vae",
+      "destination": "models/comfyui/vae/ltx-2.5-audio-vae-bf16.safetensors",
+      "filename": "vae/ltx-2.5-audio-vae-bf16.safetensors",
+      "profiles": [
+        "studio-2026"
+      ],
+      "repo_id": "Lightricks/LTX-2.5",
+      "required_for_runtime": false,
+      "revision": "6c7e5e573ac1667efc83407806fe9b0b93730e60",
+      "revision_is_immutable": true,
+      "role": "studio_video_fast_audio_vae",
+      "sha256": "c52733d37f6a7fb7949c3dc0fb468c6cb2169e4d836983a73babb9f0d54837a5",
+      "size_bytes": 364866540
+    },
+    {
+      "id": "studio-h3-controlnet-union",
+      "destination": "models/comfyui/controlnet/MiniMax-H3-Fun-Controlnet-Union.safetensors",
+      "filename": "MiniMax-H3-Fun-Controlnet-Union.safetensors",
+      "profiles": [
+        "studio-2026"
+      ],
+      "repo_id": "alibaba-pai/MiniMax-H3-Fun-Controlnet-Union",
+      "required_for_runtime": false,
+      "revision": "6419c27ece80f330826ae4439fa9c5910c475ccf",
+      "revision_is_immutable": true,
+      "role": "studio_video_control",
+      "sha256": "919a48acb525dc8fc70287fcd94ec1f5e5e289a77f1df14d01099c6ce204eb02",
+      "size_bytes": 6806843904
+    },
+    {
+      "id": "studio-ace-step-1.5-turbo-aio",
+      "destination": "models/comfyui/checkpoints/ace_step_1.5_turbo_aio.safetensors",
+      "filename": "checkpoints/ace_step_1.5_turbo_aio.safetensors",
+      "profiles": [
+        "studio-2026"
+      ],
+      "repo_id": "Comfy-Org/ace_step_1.5_ComfyUI_files",
+      "required_for_runtime": false,
+      "revision": "694a9723ff772285c73f0700caacf944d3f02f8d",
+      "revision_is_immutable": true,
+      "role": "studio_music_fast",
+      "sha256": "67b0f43aa5c51c840bd0228e6a935d8ff416ec87e5df2fc0637da17a561252bc",
+      "size_bytes": 10025478736
+    },
+    {
+      "id": "studio-ace-step-1.5-xl-sft",
+      "destination": "models/comfyui/diffusion_models/acestep_v1.5_xl_sft_bf16.safetensors",
+      "filename": "split_files/diffusion_models/acestep_v1.5_xl_sft_bf16.safetensors",
+      "profiles": [
+        "studio-2026"
+      ],
+      "repo_id": "Comfy-Org/ace_step_1.5_ComfyUI_files",
+      "required_for_runtime": false,
+      "revision": "694a9723ff772285c73f0700caacf944d3f02f8d",
+      "revision_is_immutable": true,
+      "role": "studio_music_studio",
+      "sha256": "3c05ae268353b3540fb1fd7db4fd77ffbda9802ec641b624e15648e030ecf3ce",
+      "size_bytes": 9974719930
+    },
+    {
+      "id": "studio-ace-step-1.5-text-encoder-4b",
+      "destination": "models/comfyui/text_encoders/qwen_4b_ace15.safetensors",
+      "filename": "split_files/text_encoders/qwen_4b_ace15.safetensors",
+      "profiles": [
+        "studio-2026"
+      ],
+      "repo_id": "Comfy-Org/ace_step_1.5_ComfyUI_files",
+      "required_for_runtime": false,
+      "revision": "694a9723ff772285c73f0700caacf944d3f02f8d",
+      "revision_is_immutable": true,
+      "role": "studio_music_text_encoder",
+      "sha256": "ffe5ffb855086c2ab55e467e9859fb01894781020a0376484dd19de166b79873",
+      "size_bytes": 8379154232
+    },
+    {
+      "id": "studio-ace-step-1.5-vae",
+      "destination": "models/comfyui/vae/ace_1.5_vae.safetensors",
+      "filename": "split_files/vae/ace_1.5_vae.safetensors",
+      "profiles": [
+        "studio-2026"
+      ],
+      "repo_id": "Comfy-Org/ace_step_1.5_ComfyUI_files",
+      "required_for_runtime": false,
+      "revision": "694a9723ff772285c73f0700caacf944d3f02f8d",
+      "revision_is_immutable": true,
+      "role": "studio_music_vae",
+      "sha256": "6de92e3a862acd287e08b024ac90f0783a8635451b728721a33ff03565bcb2bb",
+      "size_bytes": 337431732
+    },
+    {
+      "id": "studio-infinitetalk-single",
+      "destination": "models/comfyui/loras/infinitetalk_single.safetensors",
+      "filename": "comfyui/infinitetalk_single.safetensors",
+      "profiles": [
+        "studio-2026"
+      ],
+      "repo_id": "MeiGen-AI/InfiniteTalk",
+      "required_for_runtime": false,
+      "revision": "d59847ebdacf19245bfca3fb23311c0cada8378a",
+      "revision_is_immutable": true,
+      "role": "studio_avatar_talking",
+      "sha256": "11d4871b75bee91f4fe4d5c9f44ff966221b27a3dcb7558e511ac25a2c0e9925",
+      "size_bytes": 2712714688
+    },
+    {
+      "id": "studio-seedvr2-7b-nvfp4",
+      "destination": "models/comfyui/diffusion_models/seedvr2_7b_sharp_nvfp4.safetensors",
+      "filename": "diffusion_models/seedvr2_7b_sharp_nvfp4.safetensors",
+      "profiles": [
+        "studio-2026"
+      ],
+      "repo_id": "Comfy-Org/SeedVR2",
+      "required_for_runtime": false,
+      "revision": "673340c8a66db62b84e4099def7d01d337ae12dc",
+      "revision_is_immutable": true,
+      "role": "studio_enhance_video",
+      "sha256": "80d57af7722f5a5bd4c01d2ab2688f2bf05e552e59d3d3287257de709db10397",
+      "size_bytes": 4759694792
+    },
+    {
+      "id": "studio-seedvr2-vae",
+      "destination": "models/comfyui/vae/seedvr2_ema_vae_fp16.safetensors",
+      "filename": "vae/seedvr2_ema_vae_fp16.safetensors",
+      "profiles": [
+        "studio-2026"
+      ],
+      "repo_id": "Comfy-Org/SeedVR2",
+      "required_for_runtime": false,
+      "revision": "673340c8a66db62b84e4099def7d01d337ae12dc",
+      "revision_is_immutable": true,
+      "role": "studio_enhance_video_vae",
+      "sha256": "20678548f420d98d26f11442d3528f8b8c94e57ee046ef93dbb7633da8612ca1",
+      "size_bytes": 501324814
+    },
+    {
+      "id": "studio-hunyuan3d-2_1-comfy-checkpoint",
+      "destination": "models/comfyui/checkpoints/hunyuan_3d_v2.1.safetensors",
+      "filename": "hunyuan_3d_v2.1.safetensors",
+      "profiles": [
+        "studio-2026"
+      ],
+      "repo_id": "Comfy-Org/hunyuan3D_2.1_repackaged",
+      "required_for_runtime": false,
+      "revision": "f9ca54c4da6c1f521f944ae345a74ad6feb12a4d",
+      "revision_is_immutable": true,
+      "role": "studio_3d_comfy_checkpoint",
+      "sha256": "5f21e98a6cb99b13b5e224abaee33929570fff7af2b6a0060001559a04ba9d72",
+      "size_bytes": 7365943290
+    }
+  ]
+}
