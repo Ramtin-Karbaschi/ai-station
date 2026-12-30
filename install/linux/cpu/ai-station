@@ -272,12 +272,12 @@ def execute(args):
                     target.chmod(0o755 if name == "ai-station" else 0o644)
             transfer_model(root, model)
             station.compose("config", "--quiet")
-            station.compose("pull", *CORE)
+            station.compose("pull", "--policy", "missing", *CORE)
             settings["tools"] = sorted(set(saved.get("tools", [])) & set(tools))
             record(root / "settings.json", settings)
             station.start(CORE)
             for tool in (tool for tool in tools if tool != "comfyui"):
-                station.compose("pull", tool)
+                station.compose("pull", "--policy", "missing", tool)
                 settings["tools"] = sorted(set(settings["tools"]) | {tool})
                 record(root / "settings.json", settings)
             if "comfyui" in tools:
