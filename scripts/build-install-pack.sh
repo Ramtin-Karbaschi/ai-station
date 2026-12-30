@@ -15,6 +15,10 @@ mkdir -p "$STAGE/install/windows" "$STAGE/install/linux" "$STAGE/AI Station"
 cp -a "$ROOT/install/README.md" "$STAGE/install/"
 cp -a "$ROOT/install/windows/Install-AIStation.ps1" "$STAGE/install/windows/"
 cp -a "$ROOT/install/linux/install-ai-station.sh" "$STAGE/install/linux/"
+mkdir -p "$STAGE/install/linux/cpu"
+for file in ai-station compose.yaml litellm.yaml models.json comfy.Dockerfile .dockerignore; do
+  cp -a "$ROOT/install/linux/cpu/$file" "$STAGE/install/linux/cpu/"
+done
 chmod +x "$STAGE/install/linux/install-ai-station.sh"
 cp -a "$ROOT/AI Station/"*.cmd "$STAGE/AI Station/" 2>/dev/null || true
 cp -a "$ROOT/AI Station/README.md" "$STAGE/AI Station/" 2>/dev/null || true

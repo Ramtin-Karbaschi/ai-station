@@ -1,0 +1,323 @@
+#!/usr/bin/env python3
+"""Install and control a user-scoped AI Station CPU workstation."""
+
+import argparse
+from contextlib import contextmanager
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import secrets
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+
+SOURCE = Path(__file__).resolve().parent
+FILES = ("ai-station", "compose.yaml", "litellm.yaml", "models.json", "comfy.Dockerfile", ".dockerignore")
+CORE = ("llama", "litellm")
+TOOLS = {"open-webui": 1000, "n8n": 480, "comfyui": 1600}
+PORTS = {"api": 4000, "webui": 3000, "n8n": 5678, "comfy": 8188}
+SERVICE_PORT = {"litellm": "api", "open-webui": "webui", "n8n": "n8n", "comfyui": "comfy"}
+MODEL_ALIAS = "ai-station-chat"
+MIB = 1024**2
+
+
+def memory_mib():
+    with open("/proc/meminfo", encoding="ascii") as handle:
+        return int(next(line.split()[1] for line in handle if line.startswith("MemAvailable:"))) // 1024
+
+
+def model_storage_mib(model):
+    return (model["size"] + MIB - 1) // MIB
+
+
+def guard_memory(need):
+    free = memory_mib()
+    if free < need + 600:
+        raise ValueError(f"This action needs about {need} MiB plus 600 MiB for Linux. There are {free} MiB available. Stop an idle tool and retry.")
+
+
+def run(args, *, env=None, capture=False):
+    return subprocess.run(args, env=env, check=True, text=True,
+                          stdout=subprocess.PIPE if capture else None).stdout
+
+
+def config(root, args, catalog):
+    path = root / "settings.json"
+    saved = json.loads(path.read_text()) if path.is_file() else {}
+    configured = {}
+    for port, default in PORTS.items():
+        override = getattr(args, f"{port}_port")
+        configured[port] = saved.get("ports", {}).get(port, default) if override is None else override
+    if len(set(configured.values())) != len(configured) or any(not 1024 <= p <= 65535 for p in configured.values()):
+        raise ValueError("Choose distinct ports between 1024 and 65535.")
+    model_id = args.model or saved.get("model")
+    if model_id is None:
+        model_id = (catalog[-1] if memory_mib() >= 5000 else catalog[0])["id"]
+    model = next((item for item in catalog if item["id"] == model_id), None)
+    if model is None:
+        raise ValueError(f"Unknown starter model {model_id}. See `ai-station models`.")
+    tools = sorted(set(saved.get("tools", [])) | set(args.tool))
+    return saved, model, tools, configured
+
+
+def digest_file(path):
+    with path.open("rb") as handle:
+        return hashlib.file_digest(handle, "sha256").hexdigest()
+
+
+def verify_model(path, model):
+    return path.is_file() and path.stat().st_size == model["size"] and digest_file(path) == model["sha256"]
+
+
+def transfer_model(root, model):
+    target = root / "models" / model["filename"]
+    if verify_model(target, model):
+        return
+    available = shutil.disk_usage(root).free
+    if available < model["size"] + MIB * 1024:
+        raise ValueError("Free at least the model size plus 1 GiB on the installation drive.")
+    partial = target.with_suffix(".gguf.part")
+    if partial.is_file() and partial.stat().st_size >= model["size"] and not verify_model(partial, model):
+        partial.unlink()
+    if not verify_model(partial, model):
+        url = f'https://huggingface.co/{model["repo"]}/resolve/{model["revision"]}/{model["filename"]}'
+        run(["curl", "--fail", "--location", "--proto", "=https", "--proto-redir", "=https",
+             "--retry", "3", "--connect-timeout", "15", "--speed-time", "90", "--speed-limit", "1024",
+             "--continue-at", "-", "--output", str(partial), url])
+    if not verify_model(partial, model):
+        partial.unlink(missing_ok=True)
+        raise ValueError("Model size or SHA-256 failed verification.")
+    partial.replace(target)
+
+
+def record(path, value):
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as handle:
+        temporary = Path(handle.name)
+        json.dump(value, handle, indent=2)
+        handle.write("\n")
+    temporary.replace(path)
+
+
+@contextmanager
+def locked(root):
+    with (root / ".lock").open("a") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+
+
+class Station:
+    def __init__(self, root, model, ports, auth):
+        self.ports = ports
+        self.model = model
+        self.key = auth["key"]
+        project = "ai-station-cpu-" + hashlib.sha256(os.fsencode(root)).hexdigest()[:12]
+        self.command = ["docker", "compose", "--project-name", project, "--project-directory", str(root),
+                        "--env-file", "/dev/null", "-f", str(root / "compose.yaml"), "--profile", "*"]
+        self.env = dict(os.environ, STATION_MODEL=model["filename"], STATION_ALIAS=MODEL_ALIAS,
+                        STATION_COMFY_IMAGE=f"{project}-comfyui:cpu",
+                        STATION_THREADS=str(max(1, min(4, len(os.sched_getaffinity(0))))),
+                        STATION_KEY=self.key, STATION_WEBUI_SECRET=auth["webui"],
+                        STATION_LLAMA_LIMIT=f"{model_storage_mib(model) + 620}m")
+        self.env.update({f"STATION_{name.upper()}_PORT": str(port) for name, port in ports.items()})
+
+    def compose(self, *args, capture=False):
+        return run(self.command + list(args), env=self.env, capture=capture)
+
+    def active(self):
+        return set(self.compose("ps", "--status", "running", "--services", capture=True).split())
+
+    def start(self, services):
+        if "open-webui" in services:
+            services = (*CORE, *services)
+        desired = tuple(dict.fromkeys(services))
+        missing = set(desired) - self.active()
+        if missing:
+            need = sum(TOOLS.get(service, 0) for service in missing)
+            if "llama" in missing:
+                need += model_storage_mib(self.model) + 400
+            if "litellm" in missing:
+                need += 900
+            guard_memory(need)
+            for service in sorted(missing & SERVICE_PORT.keys()):
+                port = self.ports[SERVICE_PORT[service]]
+                with socket.socket() as sock:
+                    try:
+                        sock.bind(("127.0.0.1", port))
+                    except OSError as exc:
+                        raise ValueError(f"Port {port} is already in use for {service}.") from exc
+            self.compose("up", "-d", "--no-build", *desired)
+        self.ready(desired)
+
+    def request(self, port, path, *, authenticated=False, payload=None):
+        headers = {"Authorization": f"Bearer {self.key}"} if authenticated else {}
+        data = None
+        if payload is not None:
+            headers["Content-Type"] = "application/json"
+            data = json.dumps(payload).encode()
+        request = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=data, headers=headers)
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(request, timeout=120 if data else 3) as reply:
+            return json.load(reply)
+
+    def ready(self, services):
+        checks = {"litellm": "/v1/models", "open-webui": "/health",
+                  "n8n": "/healthz/readiness", "comfyui": "/system_stats"}
+        for service in checks:
+            if service not in services:
+                continue
+            port = self.ports[SERVICE_PORT[service]]
+            print(f"Waiting for {service} on port {port}...", flush=True)
+            deadline = time.monotonic() + 360
+            next_status = time.monotonic()
+            while True:
+                try:
+                    self.request(port, checks[service], authenticated=service == "litellm")
+                    break
+                except (OSError, ValueError):
+                    if time.monotonic() >= deadline:
+                        raise ValueError(f"{service} did not become ready on port {port}. Run status and inspect the container logs.") from None
+                    if time.monotonic() >= next_status:
+                        if service not in self.active():
+                            raise ValueError(f"{service} stopped before it became ready. Inspect the container logs.") from None
+                        next_status = time.monotonic() + 12
+                    time.sleep(2)
+            print(f"{service} ready at http://127.0.0.1:{port}", flush=True)
+
+    def verify(self):
+        port = self.ports["api"]
+        try:
+            self.request(port, "/v1/models")
+        except urllib.error.HTTPError as error:
+            if error.code != 401:
+                raise
+        else:
+            raise ValueError("Gateway unexpectedly accepted an unauthenticated request.")
+        models = self.request(port, "/v1/models", authenticated=True)
+        if MODEL_ALIAS not in {model["id"] for model in models["data"]}:
+            raise ValueError("Local model is missing from the gateway.")
+        reply = self.request(port, "/v1/chat/completions", authenticated=True, payload={
+            "model": MODEL_ALIAS, "messages": [{"role": "user", "content": "Reply with the single word READY."}],
+            "temperature": 0, "max_tokens": 12,
+        })
+        if not reply["choices"][0]["message"]["content"].strip():
+            raise ValueError("The local model returned an empty response.")
+        print("Verified: authenticated local chat, model listing, and rejection without a credential.")
+
+
+def execute(args):
+    root = args.prefix.expanduser().resolve()
+    catalog = json.loads((SOURCE / "models.json").read_text())
+    if args.action == "models":
+        for item in catalog:
+            print(f'{item["id"]}\t{item["size"] // MIB} MiB')
+        return
+    if args.action == "plan":
+        _, model, tools, ports = config(root, args, catalog)
+        print(json.dumps({"directory": str(root), "mode": "cpu", "available_ram_mib": memory_mib(),
+                          "model": model["id"], "weights_mib": model_storage_mib(model),
+                          "core_memory_budget_mib": model_storage_mib(model) + 1900,
+                          "tools": tools, "ports": ports}, indent=2))
+        return
+
+    if args.action == "install":
+        root.mkdir(parents=True, exist_ok=True)
+        run(["docker", "compose", "version", "--short"])
+        run(["docker", "info", "--format", "{{.ServerVersion}}"])
+    elif not (root / "settings.json").is_file():
+        raise ValueError(f"No CPU installation at {root}. Run install first.")
+    with locked(root):
+        saved, model, tools, ports = config(root, args, catalog)
+        auth_path = root / "credentials.json"
+        auth = json.loads(auth_path.read_text()) if auth_path.exists() else {}
+        if args.action == "install":
+            marker = root / ".ai-station-cpu"
+            if not marker.exists() and not saved:
+                if any(entry.name != ".lock" for entry in root.iterdir()):
+                    raise ValueError("Choose an empty installation directory.")
+                marker.touch()
+            settings = {"model": model["id"], "tools": tools, "ports": ports}
+            if saved and (saved["model"] != model["id"] or saved["ports"] != ports):
+                if Station(root, model, ports, auth).active():
+                    raise ValueError("Stop AI Station before changing its model or ports.")
+            if not auth:
+                auth = {"key": "sk-" + secrets.token_hex(24), "webui": secrets.token_hex(32)}
+                record(auth_path, auth)
+            station = Station(root, model, ports, auth)
+            if not saved or not set(CORE).issubset(station.active()):
+                guard_memory(model_storage_mib(model) + 1300)
+            (root / "models").mkdir(exist_ok=True)
+            for name in FILES:
+                source, target = SOURCE / name, root / name
+                if source != target:
+                    shutil.copyfile(source, target)
+                    target.chmod(0o755 if name == "ai-station" else 0o644)
+            transfer_model(root, model)
+            station.compose("config", "--quiet")
+            station.compose("pull", *CORE)
+            settings["tools"] = sorted(set(saved.get("tools", [])) & set(tools))
+            record(root / "settings.json", settings)
+            station.start(CORE)
+            for tool in (tool for tool in tools if tool != "comfyui"):
+                station.compose("pull", tool)
+                settings["tools"] = sorted(set(settings["tools"]) | {tool})
+                record(root / "settings.json", settings)
+            if "comfyui" in tools:
+                guard_memory(1400)
+                run(["docker", "build", "--tag", station.env["STATION_COMFY_IMAGE"],
+                     "--file", str(root / "comfy.Dockerfile"), str(root)])
+                settings["tools"] = sorted(set(settings["tools"]) | {"comfyui"})
+                record(root / "settings.json", settings)
+            print(f"Installed. Run {root / 'ai-station'} status or verify.")
+            return
+
+        if args.model or any(getattr(args, f"{port}_port") is not None for port in PORTS):
+            raise ValueError("Model and port options are available on install and plan.")
+        if set(args.tool) - set(saved.get("tools", [])):
+            raise ValueError("Select this tool during installation before using it.")
+        station = Station(root, model, ports, auth)
+        if args.action == "start":
+            station.start(tuple(args.tool) or CORE)
+        elif args.action == "stop":
+            station.compose("stop", *args.tool)
+        elif args.action == "restart":
+            services = tuple(args.tool) or tuple(sorted(station.active()))
+            if not services:
+                raise ValueError("No running services. Use start first.")
+            station.compose("restart", *services)
+            station.ready(services)
+        elif args.action == "status":
+            station.compose("ps", "-a")
+        elif args.action == "verify":
+            station.verify()
+
+
+def main():
+    default = (SOURCE if (SOURCE / "settings.json").is_file() else
+               Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local/share"))) / "ai-station-cpu")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("plan", "install", "start", "stop", "restart", "status", "verify", "models"))
+    parser.add_argument("--prefix", type=Path, default=default, help="Installation directory.")
+    parser.add_argument("--model", help="Starter model ID. See models.")
+    parser.add_argument("--tool", action="append", choices=TOOLS, default=[], help="Select an optional tool. Repeat as needed.")
+    for port in PORTS:
+        parser.add_argument(f"--{port}-port", type=int)
+    args = parser.parse_args()
+    try:
+        execute(args)
+    except BlockingIOError:
+        parser.exit(1, "AI Station is busy with another operation in this installation.\n")
+    except subprocess.CalledProcessError:
+        parser.exit(1, "A required command failed. Check the output above and retry.\n")
+    except (OSError, ValueError, KeyError) as error:
+        parser.exit(1, f"AI Station: {error}\n")
+
+
+if __name__ == "__main__":
+    main()

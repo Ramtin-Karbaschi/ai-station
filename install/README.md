@@ -1,7 +1,6 @@
 # AI Station install pack
 
 Downloadable helpers for standing up AI Station from GitHub.
-These scripts do **not** replace NVIDIA driver / WSL2 / Docker prerequisites.
 
 ## Prerequisites (once per machine)
 
@@ -37,7 +36,7 @@ irm https://raw.githubusercontent.com/Ramtin-Karbaschi/ai-station/main/install/w
 Linux:
 
 ~~~bash
-curl -fsSL https://raw.githubusercontent.com/Ramtin-Karbaschi/ai-station/main/install/linux/install-ai-station.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Ramtin-Karbaschi/ai-station/main/install/linux/install-ai-station.sh | bash -s -- --nvidia
 ~~~
 
 ## Option C — Clone the full repository (recommended for operators)
@@ -75,16 +74,51 @@ What the script does:
 
 Open UI: http://127.0.0.1:3000
 
-## Linux (Ubuntu-class)
+## Linux CPU
+
+The CPU setup is a per-user Docker Compose installation for a low-memory
+Linux x86_64 workstation. It requires Python 3.11 or newer, curl, Docker, and
+access to Docker Compose from your user account. Run the following from the
+extracted install pack or source checkout.
+
+```bash
+bash install/linux/install-ai-station.sh --cpu --plan --tool open-webui --tool n8n
+bash install/linux/install-ai-station.sh --cpu --tool open-webui --tool n8n
+~/.local/share/ai-station-cpu/ai-station verify
+~/.local/share/ai-station-cpu/ai-station start --tool open-webui
+```
+
+Setup starts llama.cpp and the LiteLLM gateway. Select Open WebUI, n8n, or
+ComfyUI with repeatable `--tool` flags. Start optional tools individually so
+you can free memory between tasks. Use `--prefix` to choose another folder
+and `--model` to select a starter model. The `models` command lists the
+available choices. Setup verifies downloads and keeps models and credentials
+under the chosen installation. Tools keep their data in persistent Docker
+volumes. Run setup again to resume an interrupted model download.
+
+The gateway, Open WebUI, n8n, and ComfyUI listen on loopback. Their default
+ports are 4000, 3000, 5678, and 8188. If a port is occupied, stop this
+installation and rerun setup with `--api-port`, `--webui-port`,
+`--n8n-port`, or `--comfy-port` as appropriate. The `status`, `stop`,
+and `restart` commands manage the services without removing their data.
+Open WebUI and n8n ask you to create an owner account the first time you open
+their pages. Open WebUI receives the local gateway connection automatically.
+
+ComfyUI runs on CPU and has its own persistent model and output volumes.
+Workflows that require large weights must fit the host before use. This
+installation is separate from the NVIDIA deployment described below.
+These scripts do **not** replace NVIDIA driver / WSL2 / Docker prerequisites.
+
+## Linux with NVIDIA (Ubuntu-class)
 
 ~~~bash
-curl -fsSL https://raw.githubusercontent.com/Ramtin-Karbaschi/ai-station/main/install/linux/install-ai-station.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Ramtin-Karbaschi/ai-station/main/install/linux/install-ai-station.sh | bash -s -- --nvidia
 ~~~
 
 Or from an extracted pack:
 
 ~~~bash
-bash linux/install-ai-station.sh
+bash install/linux/install-ai-station.sh --nvidia
 ~~~
 
 ## After install

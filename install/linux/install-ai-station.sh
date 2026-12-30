@@ -1,6 +1,37 @@
 #!/usr/bin/env bash
-# Bootstrap AI Station on Ubuntu-class Linux with NVIDIA + Docker.
+# Bootstrap AI Station on Linux.
 set -Eeuo pipefail
+
+if [[ ${1:-} == --cpu ]]; then
+  shift
+  mode=cpu
+elif [[ ${1:-} == --nvidia ]]; then
+  shift
+  mode=nvidia
+elif command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi -L 2>/dev/null | grep -q '^GPU '; then
+  mode=nvidia
+else
+  mode=cpu
+fi
+
+if [[ $mode == cpu ]]; then
+  here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+  if [[ ! -f "$here/cpu/ai-station" ]]; then
+    echo "CPU setup needs the extracted Linux install pack or a source checkout." >&2
+    exit 1
+  fi
+  action=install
+  if [[ ${1:-} == --plan ]]; then
+    action=plan
+    shift
+  fi
+  exec python3 "$here/cpu/ai-station" "$action" "$@"
+fi
+
+if (( $# )); then
+  echo "Usage: $0 [--nvidia | --cpu [--plan] [CPU options]]" >&2
+  exit 2
+fi
 
 REPO_URL="${AI_STATION_REPO_URL:-https://github.com/Ramtin-Karbaschi/ai-station.git}"
 CLONE_DIR="${AI_STATION_CLONE_DIR:-/tmp/ai-station-src}"
@@ -33,7 +64,6 @@ if [[ -d "$CLONE_DIR/.git" ]]; then
   git -C "$CLONE_DIR" checkout "$BRANCH"
   git -C "$CLONE_DIR" pull --ff-only origin "$BRANCH"
 else
-  rm -rf "$CLONE_DIR"
   git clone --branch "$BRANCH" "$REPO_URL" "$CLONE_DIR"
 fi
 

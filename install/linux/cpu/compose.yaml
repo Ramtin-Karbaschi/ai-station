@@ -1,0 +1,97 @@
+services:
+  llama:
+    image: ghcr.io/ggml-org/llama.cpp@sha256:78a923e719db95803ffc5d1ab7f2c34e75eaebf12aad0d22e4eeb2ecc6d1c97c
+    command: ["--model", "/models/${STATION_MODEL}", "--alias", "${STATION_ALIAS}", "--host", "0.0.0.0", "--port", "8080", "--n-gpu-layers", "0", "--ctx-size", "2048", "--parallel", "1", "--threads", "${STATION_THREADS}"]
+    volumes:
+      - ./models:/models:ro
+    mem_limit: ${STATION_LLAMA_LIMIT}
+    memswap_limit: ${STATION_LLAMA_LIMIT}
+    networks: [inference]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 3s
+      timeout: 2s
+      retries: 45
+
+  litellm:
+    image: ghcr.io/berriai/litellm@sha256:929120feb76d45552a9514f1b22a30a18d1ba1fbd0518a70dae63be5dc956759
+    command: ["--config", "/app/station.yaml", "--port", "4000", "--num_workers", "1"]
+    environment:
+      LITELLM_MASTER_KEY: ${STATION_KEY}
+      STATION_ALIAS: ${STATION_ALIAS}
+      LITELLM_LOCAL_MODEL_COST_MAP: "true"
+    volumes:
+      - ./litellm.yaml:/app/station.yaml:ro
+    ports: ["127.0.0.1:${STATION_API_PORT}:4000"]
+    depends_on:
+      llama:
+        condition: service_healthy
+    mem_limit: 1200m
+    memswap_limit: 1200m
+    networks: [default, inference]
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui@sha256:a26effeb220e132482bf7e0560b3404843e7bc40d23051144e062960df8df6b0
+    profiles: [open-webui]
+    environment:
+      OPENAI_API_BASE_URL: http://litellm:4000/v1
+      OPENAI_API_KEY: ${STATION_KEY}
+      WEBUI_SECRET_KEY: ${STATION_WEBUI_SECRET}
+      WEBUI_URL: http://127.0.0.1:${STATION_WEBUI_PORT}
+      ENABLE_OLLAMA_API: "false"
+      ENABLE_VERSION_UPDATE_CHECK: "false"
+      ENABLE_BASE_MODELS_CACHE: "false"
+      OFFLINE_MODE: "true"
+      HF_HUB_OFFLINE: "1"
+      RAG_EMBEDDING_MODEL_AUTO_UPDATE: "false"
+    volumes:
+      - webui:/app/backend/data
+    ports: ["127.0.0.1:${STATION_WEBUI_PORT}:8080"]
+    depends_on: [litellm]
+    mem_limit: 1400m
+    memswap_limit: 1400m
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n@sha256:818ae55aa208b147d2314c5f3c573d3232b110f8f76528a50ba6305c64b8cb3c
+    profiles: [n8n]
+    environment:
+      N8N_HOST: localhost
+      N8N_PORT: "5678"
+      N8N_EDITOR_BASE_URL: http://localhost:${STATION_N8N_PORT}
+      WEBHOOK_URL: http://localhost:${STATION_N8N_PORT}/
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "true"
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+    volumes:
+      - n8n:/home/node/.n8n
+    ports: ["127.0.0.1:${STATION_N8N_PORT}:5678"]
+    mem_limit: 768m
+    memswap_limit: 768m
+
+  comfyui:
+    image: ${STATION_COMFY_IMAGE}
+    pull_policy: never
+    profiles: [comfyui]
+    environment:
+      OMP_NUM_THREADS: ${STATION_THREADS}
+      MKL_NUM_THREADS: ${STATION_THREADS}
+    volumes:
+      - comfy-models:/opt/ComfyUI/models
+      - comfy-output:/opt/ComfyUI/output
+      - comfy-user:/opt/ComfyUI/user
+    ports: ["127.0.0.1:${STATION_COMFY_PORT}:8188"]
+    mem_limit: 2200m
+    memswap_limit: 2200m
+
+networks:
+  inference:
+    internal: true
+
+volumes:
+  webui:
+  n8n:
+  comfy-models:
+  comfy-output:
+  comfy-user:
