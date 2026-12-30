@@ -37,6 +37,11 @@ MODEL_ALIAS = "ai-station-chat"
 MIB = 1024**2
 
 
+def version_file():
+    installed = SOURCE / "VERSION"
+    return installed if installed.is_file() else SOURCE.parents[2] / "VERSION"
+
+
 def memory_mib():
     with open("/proc/meminfo", encoding="ascii") as handle:
         return int(next(line.split()[1] for line in handle if line.startswith("MemAvailable:"))) // 1024
@@ -396,6 +401,10 @@ def execute(args):
                 if source != target:
                     shutil.copyfile(source, target)
                     target.chmod(0o755 if name == "ai-station" else 0o644)
+            version_path = root / "VERSION"
+            if version_file() != version_path:
+                shutil.copyfile(version_file(), version_path)
+                version_path.chmod(0o644)
             transfer_model(root, model)
             station.compose("config", "--quiet")
             station.compose("pull", "--policy", "missing", *CORE)
@@ -446,6 +455,8 @@ def main():
     elif not (default / "settings.json").exists() and (legacy / "settings.json").is_file():
         default = legacy
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--version", action="version",
+                        version=f"AI Station {version_file().read_text(encoding='ascii').strip()}")
     parser.add_argument("action", choices=("plan", "install", "start", "stop", "restart", "status", "verify", "models", "launch"))
     parser.add_argument("--prefix", type=Path, default=default, help="Installation directory.")
     parser.add_argument("--backend", choices=("auto", "cpu", "cuda"),

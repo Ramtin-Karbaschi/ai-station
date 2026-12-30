@@ -17,7 +17,7 @@
 param(
     [string]$InstallRoot,
     [ValidateSet('open-webui')][string]$OpenComponent,
-    [ValidatePattern('^\d+\.\d+\.\d+(\.\d+)?$')][string]$AppVersion = '0.1.8',
+    [ValidatePattern('^\d+\.\d+\.\d+(\.\d+)?$')][string]$AppVersion,
     [switch]$Preview,
     [switch]$StartupCheck
 )
@@ -26,6 +26,14 @@ $ErrorActionPreference = 'Stop'
 if (!$InstallRoot) { $InstallRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot) }
 $InstallRoot = [IO.Path]::GetFullPath($InstallRoot)
 if ($InstallRoot -match '^(?i)\\\\wsl(?:\.localhost|\$)\\') { throw 'Choose a Windows install root; WSL paths are not supported by the native control center.' }
+if (!$AppVersion) {
+    $versionPath = Join-Path $InstallRoot 'VERSION'
+    if (!(Test-Path -LiteralPath $versionPath -PathType Leaf)) {
+        $versionPath = Join-Path $PSScriptRoot '../../VERSION'
+    }
+    $AppVersion = (Get-Content -LiteralPath $versionPath -Raw -Encoding UTF8).Trim()
+    if ($AppVersion -notmatch '^\d+\.\d+\.\d+(\.\d+)?$') { throw 'VERSION must contain a numeric product version.' }
+}
 $stateRoot = Join-Path $InstallRoot 'state/windows'
 $manifestPath = Join-Path $stateRoot 'installed-components.json'
 $profileStorePath = Join-Path $stateRoot 'control-center-profiles.json'

@@ -37,6 +37,7 @@ trap 'rm -rf -- "$WORK_DIR"' EXIT
 STAGE="$WORK_DIR/$NAME"
 mkdir -p "$STAGE/install/windows" "$STAGE/install/linux" "$STAGE/AI Station"
 
+cp -a "$ROOT/VERSION" "$STAGE/"
 cp -a "$ROOT/install/README.md" "$STAGE/install/"
 cp -a "$ROOT/install/windows/Install-AIStation.ps1" "$STAGE/install/windows/"
 cp -a "$ROOT/install/linux/install-ai-station.sh" "$STAGE/install/linux/"

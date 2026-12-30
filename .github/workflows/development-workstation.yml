@@ -21,7 +21,7 @@ jobs:
         run: |
           mkdir -p dist/linux
           git archive --format=tar.gz --prefix=ai-station-linux/ \
-            --output=dist/linux/AIStation-Linux.tar.gz HEAD LICENSE install/README.md install/linux
+            --output=dist/linux/AIStation-Linux.tar.gz HEAD LICENSE VERSION install/README.md install/linux
           cd dist/linux
           sha256sum AIStation-Linux.tar.gz > AIStation-Linux.tar.gz.sha256
       - name: Upload Linux package

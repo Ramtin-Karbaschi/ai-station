@@ -36,6 +36,7 @@ Name: "custom"; Description: "Custom selection"; Flags: iscustom
 #include ComponentInclude
 
 [Files]
+Source: "{#VersionManifest}"; DestDir: "{app}"; DestName: "VERSION"; Flags: ignoreversion
 Source: "{#RepoRoot}\install\windows\setup\ServiceTransition.ps1"; DestDir: "{tmp}"; Flags: dontcopy
 Source: "{#RepoRoot}\install\windows\*.ps1"; DestDir: "{app}\install\windows"; Flags: ignoreversion
 Source: "{#RepoRoot}\install\windows\AIStationControlCenter.cmd"; DestDir: "{app}\install\windows"; Flags: ignoreversion

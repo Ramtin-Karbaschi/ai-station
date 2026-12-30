@@ -53,6 +53,14 @@ class LinuxWorkstationFixtureTests(unittest.TestCase):
             check=False,
         )
 
+    def test_cli_reports_shared_product_version(self) -> None:
+        if sys.platform == "win32":
+            self.skipTest("CLI requires Linux fcntl")
+        result = self.run_cli("--version")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        expected = (ROOT / "VERSION").read_text(encoding="ascii").strip()
+        self.assertEqual(result.stdout.strip(), f"AI Station {expected}")
+
     def test_plan_is_read_only_and_reports_cpu_layout(self) -> None:
         if sys.platform == "win32":
             self.skipTest("CLI requires Linux fcntl; execute this fixture on the target Linux host")

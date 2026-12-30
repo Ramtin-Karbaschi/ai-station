@@ -1,12 +1,16 @@
 ﻿[CmdletBinding()]
 param(
-    [ValidatePattern('^\d+\.\d+\.\d+(\.\d+)?$')][string]$Version = '0.1.8',
+    [ValidatePattern('^\d+\.\d+\.\d+(\.\d+)?$')][string]$Version,
     [string]$OutputDirectory,
     [string]$Compiler
 )
 
 $ErrorActionPreference = 'Stop'
 $repository = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
+if (!$Version) {
+    $Version = (Get-Content -LiteralPath (Join-Path $repository 'VERSION') -Raw -Encoding UTF8).Trim()
+    if ($Version -notmatch '^\d+\.\d+\.\d+(\.\d+)?$') { throw 'VERSION must contain a numeric product version.' }
+}
 if (!$OutputDirectory) { $OutputDirectory = Join-Path $repository 'dist/windows' }
 $OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
 $requiredSources = @(
@@ -93,6 +97,13 @@ $entries = foreach ($component in $components | Where-Object available) {
 $include = Join-Path ([IO.Path]::GetTempPath()) ('aistation-components-' + [guid]::NewGuid().ToString('N') + '.iss')
 $launcher = [IO.Path]::ChangeExtension($include,'.exe')
 $comfyHost = [IO.Path]::ChangeExtension($include,'.comfy.exe')
+$versionManifest = [IO.Path]::ChangeExtension($include,'.version')
+[IO.File]::WriteAllText($versionManifest, "$Version" + [Environment]::NewLine, [Text.Encoding]::ASCII)
+$versionComponent = [ordered]@{
+    type='file'; name='VERSION'
+    hashes=@(@{alg='SHA-256';content=(Get-FileHash -LiteralPath $versionManifest -Algorithm SHA256).Hash.ToLowerInvariant()})
+    properties=@(@{name='ai-station:installer-mode';value='all'})
+}
 $launcherSources = [ordered]@{ AIStationLauncher=$launcher; AIStationComfyHost=$comfyHost }
 $csharp = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 [IO.File]::WriteAllLines($include, [string[]]$entries, [Text.UTF8Encoding]::new($true))
@@ -111,10 +122,10 @@ try {
         }
     }
     & $Compiler "/O$OutputDirectory" "/DRepoRoot=$repository" "/DSetupVersion=$Version" `
-        "/DComponentInclude=$include" "/DLauncherPath=$launcher" "/DComfyHostPath=$comfyHost" "/DUnavailableTools=$unavailable" (Join-Path $PSScriptRoot 'AIStationSetup.iss')
+        "/DComponentInclude=$include" "/DVersionManifest=$versionManifest" "/DLauncherPath=$launcher" "/DComfyHostPath=$comfyHost" "/DUnavailableTools=$unavailable" (Join-Path $PSScriptRoot 'AIStationSetup.iss')
     if ($LASTEXITCODE -ne 0) { throw "The AI Station setup build failed with exit code $LASTEXITCODE." }
 } finally {
-    Remove-Item -LiteralPath $include,$launcher,$comfyHost -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $include,$launcher,$comfyHost,$versionManifest -ErrorAction SilentlyContinue
 }
 
 $setup = Get-Item -LiteralPath (Join-Path $OutputDirectory 'AIStation-Setup.exe')
@@ -149,7 +160,7 @@ $bomFiles = @(foreach ($line in Get-Content -LiteralPath $sources) {
         }
     }
 })
-$bomFiles += @($launcherFiles)
+$bomFiles += @($launcherFiles) + @($versionComponent)
 if (!$bomFiles.Count) { throw 'No payload files were listed for the installer bill of materials.' }
 $bom = [ordered]@{
     bomFormat='CycloneDX'

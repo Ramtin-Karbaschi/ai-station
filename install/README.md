@@ -40,7 +40,7 @@ approve the device. Follow the first-run instructions in the Guides tab.
 
 For **About → Check for updates**, attach `AIStation-Setup.exe` to a stable
 GitHub release whose tag matches the installer's numeric product version
-(for example, `v0.1.8`). The updater verifies GitHub's SHA-256 asset digest
+(for example, `v0.1.0`). The updater verifies GitHub's SHA-256 asset digest
 before running Setup in update mode. This mode keeps local models, settings,
 and the existing selection of workstation tools.
 
@@ -156,7 +156,8 @@ docker compose version
 
 ## Option A — Download the install pack from Releases
 
-1. Open the [legacy install-pack release](https://github.com/Ramtin-Karbaschi/ai-station/releases/tag/v2026.12.04).
+1. Build the legacy pack from the matching tagged checkout with
+   `bash scripts/build-install-pack.sh release-output v2026.12.04`.
 2. Download `ai-station-install-pack.zip`
 3. Extract it and open `install/README.md`
 4. Run the Windows or Linux bootstrap script for your OS
