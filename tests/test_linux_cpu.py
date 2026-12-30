@@ -64,7 +64,7 @@ class LinuxCpuFixtureTests(unittest.TestCase):
             self.assertEqual(plan["directory"], str(prefix.resolve()))
             choice = self.catalog[-1] if plan["available_ram_mib"] >= 5000 else self.catalog[0]
             self.assertEqual(plan["model"], choice["id"])
-            self.assertEqual(plan["ports"], {"api": 4000, "webui": 3000, "n8n": 5678, "comfy": 8188})
+            self.assertEqual(plan["ports"], {"api": 4000, "webui": 3000, "n8n": 5678, "comfy": 8188, "piper": 18095, "asr": 18096})
             self.assertFalse(prefix.exists(), "plan must not create an installation")
 
     def test_compose_is_cpu_only_and_loopback_bound(self) -> None:
@@ -134,7 +134,7 @@ class LinuxCpuFixtureTests(unittest.TestCase):
             self.assertEqual(saved, settings)
             self.assertEqual(model["id"], self.catalog[1]["id"])
             self.assertEqual(tools, ["n8n"])
-            self.assertEqual(ports, settings["ports"])
+            self.assertEqual(ports, {**self.cpu.PORTS, **settings["ports"]})
             auth = {"key": "test-key", "webui": "test-webui"}
             with patch.object(self.cpu.os, "sched_getaffinity", return_value={0, 1, 2, 3}, create=True):
                 station = self.cpu.Station(root, model, ports, auth)

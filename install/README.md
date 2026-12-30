@@ -89,23 +89,56 @@ bash install/linux/install-ai-station.sh --cpu --tool open-webui --tool n8n
 ~/.local/share/ai-station-cpu/ai-station start --tool open-webui
 ```
 
-Setup starts llama.cpp and the LiteLLM gateway. Select Open WebUI, n8n, or
-ComfyUI with repeatable `--tool` flags. Start optional tools individually so
-you can free memory between tasks. Use `--prefix` to choose another folder
-and `--model` to select a starter model. The `models` command lists the
-available choices. Setup verifies downloads and keeps models and credentials
-under the chosen installation. Tools keep their data in persistent Docker
-volumes. Run setup again to resume an interrupted model download.
+Setup starts llama.cpp and the LiteLLM gateway. Select optional tools with
+repeatable `--tool` flags. The CPU profile supports `open-webui`, `n8n`,
+`comfyui`, `berd`, `tether`, `vscode-continue`, `asr`, and `piper`.
+Use `--prefix` to choose another folder and `--model` to select a starter
+model. The `models` command lists the available choices. Setup verifies
+downloads and retains models, credentials, and tool data when rerun.
 
-The gateway, Open WebUI, n8n, and ComfyUI listen on loopback. Their default
-ports are 4000, 3000, 5678, and 8188. If a port is occupied, stop this
-installation and rerun setup with `--api-port`, `--webui-port`,
-`--n8n-port`, or `--comfy-port` as appropriate. The `status`, `stop`,
+The service ports are bound to loopback. Defaults are 4000 (gateway),
+3000 (Open WebUI), 5678 (n8n), 8188 (ComfyUI), 18095 (Piper), and
+18096 (ASR). If a port is occupied, stop this installation and rerun setup
+with the matching option from `ai-station --help`. The `status`, `stop`,
 and `restart` commands manage the services without removing their data.
-Open WebUI and n8n ask you to create an owner account the first time you open
-their pages. This profile uses Open WebUI Slim for chat, with the local
-gateway connected automatically. The NVIDIA deployment offers the separate
-document retrieval stack.
+Use `--chat-slots 3` during setup for three simultaneous requests to the
+selected chat model, subject to the host memory check.
+
+### Desktop clients and first sign-in
+
+`ai-station launch --tool berd`, `--tool tether`, and
+`--tool vscode-continue` launch their respective clients in a Linux desktop
+session. Give VS Code an optional workspace with `--folder`. Setup
+installs the Continue extension and configures it and Berd to address the
+local gateway. Berd and Tether use the pinned Debian x64 packages and
+require `dpkg-deb` and the vendor's desktop dependencies. If the
+distribution blocks the bundled Electron sandbox, use the matching
+official system package for Tether or VS Code, then launch it from AI
+Station. Launch diagnostics are in the setup directory under
+`desktop/logs/`.
+
+1. Open WebUI and n8n ask you to create an owner account the first time you
+   open their pages. Start the selected service, wait for setup to report
+   readiness, and create its local account.
+2. Launch Tether from AI Station and select **AI Station Local**. Complete
+   the Open WebUI sign-in and approve the connection if prompted.
+3. If the browser cannot connect, run `ai-station status` and verify the
+   saved Open WebUI port. If you changed it, close Tether and launch it again
+   from AI Station. If account approval fails, sign in directly to your
+   local Open WebUI first, then retry in Tether.
+
+This CPU profile uses Open WebUI Slim for chat. The NVIDIA deployment offers
+the separate document retrieval stack.
+
+### Speech on CPU
+
+Start Piper with `ai-station start --tool piper`. Its
+`POST /v1/audio/speech` endpoint serves WAV using voice `en` or `fa`.
+Start ASR with `ai-station start --tool asr`. Upload an audio file as
+multipart data to `POST /v1/audio/transcriptions` using model
+`ai-station-asr`. These speech endpoints are local and start independently
+of chat. If the memory check rejects ASR, run `ai-station stop`, then
+start ASR on its own. Stop ASR before restarting chat on the same host.
 
 ComfyUI runs on CPU and has its own persistent model and output volumes.
 Workflows that require large weights must fit the host before use. This

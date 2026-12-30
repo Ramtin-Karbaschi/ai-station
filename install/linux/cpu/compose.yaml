@@ -1,7 +1,7 @@
 services:
   llama:
     image: ghcr.io/ggml-org/llama.cpp@sha256:78a923e719db95803ffc5d1ab7f2c34e75eaebf12aad0d22e4eeb2ecc6d1c97c
-    command: ["--model", "/models/${STATION_MODEL}", "--alias", "${STATION_ALIAS}", "--host", "0.0.0.0", "--port", "8080", "--n-gpu-layers", "0", "--ctx-size", "2048", "--parallel", "1", "--threads", "${STATION_THREADS}"]
+    command: ["--model", "/models/${STATION_MODEL}", "--alias", "${STATION_ALIAS}", "--host", "0.0.0.0", "--port", "8080", "--n-gpu-layers", "0", "--ctx-size", "${STATION_CONTEXT}", "--parallel", "${STATION_CHAT_SLOTS}", "--threads", "${STATION_THREADS}"]
     volumes:
       - ./models:/models:ro
     mem_limit: ${STATION_LLAMA_LIMIT}

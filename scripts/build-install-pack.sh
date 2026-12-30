@@ -16,7 +16,8 @@ cp -a "$ROOT/install/README.md" "$STAGE/install/"
 cp -a "$ROOT/install/windows/Install-AIStation.ps1" "$STAGE/install/windows/"
 cp -a "$ROOT/install/linux/install-ai-station.sh" "$STAGE/install/linux/"
 mkdir -p "$STAGE/install/linux/cpu"
-for file in ai-station compose.yaml litellm.yaml models.json comfy.Dockerfile .dockerignore; do
+for file in ai-station compose.yaml litellm.yaml models.json comfy.Dockerfile .dockerignore \
+  desktop.py continue_tool.py speech.py speech.compose.yaml speech.Dockerfile; do
   cp -a "$ROOT/install/linux/cpu/$file" "$STAGE/install/linux/cpu/"
 done
 chmod +x "$STAGE/install/linux/install-ai-station.sh"

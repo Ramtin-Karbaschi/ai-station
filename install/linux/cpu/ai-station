@@ -19,13 +19,21 @@ import urllib.error
 import urllib.request
 
 SOURCE = Path(__file__).resolve().parent
-FILES = ("ai-station", "compose.yaml", "litellm.yaml", "models.json", "comfy.Dockerfile", ".dockerignore")
+FILES = (
+    "ai-station", "compose.yaml", "litellm.yaml", "models.json", "comfy.Dockerfile", ".dockerignore",
+    "desktop.py", "continue_tool.py", "speech.py", "speech.compose.yaml", "speech.Dockerfile",
+)
 CORE = ("llama", "litellm")
-TOOLS = {"open-webui": 1000, "n8n": 480, "comfyui": 1600}
-PORTS = {"api": 4000, "webui": 3000, "n8n": 5678, "comfy": 8188}
-SERVICE_PORT = {"litellm": "api", "open-webui": "webui", "n8n": "n8n", "comfyui": "comfy"}
+SERVICES = {"open-webui": 1000, "n8n": 480, "comfyui": 1600, "piper": 190, "asr": 3000}
+DESKTOP_TOOLS = {"berd": 450, "tether": 400, "vscode-continue": 500}
+TOOLS = (*SERVICES, *DESKTOP_TOOLS)
+PORTS = {"api": 4000, "webui": 3000, "n8n": 5678, "comfy": 8188, "piper": 18095, "asr": 18096}
+SERVICE_PORT = {"litellm": "api", "open-webui": "webui", "n8n": "n8n", "comfyui": "comfy",
+                "piper": "piper", "asr": "asr"}
 MODEL_ALIAS = "ai-station-chat"
 MIB = 1024**2
+CHAT_CONTEXT_PER_SLOT = 2048
+EXTRA_SLOT_MIB = 96
 
 
 def memory_mib():
@@ -35,6 +43,10 @@ def memory_mib():
 
 def model_storage_mib(model):
     return (model["size"] + MIB - 1) // MIB
+
+
+def chat_slots(saved, requested):
+    return requested if requested is not None else saved.get("chat_slots", 1)
 
 
 def guard_memory(need):
@@ -53,7 +65,7 @@ def config(root, args, catalog):
     saved = json.loads(path.read_text()) if path.is_file() else {}
     configured = {}
     for port, default in PORTS.items():
-        override = getattr(args, f"{port}_port")
+        override = getattr(args, f"{port}_port", None)
         configured[port] = saved.get("ports", {}).get(port, default) if override is None else override
     if len(set(configured.values())) != len(configured) or any(not 1024 <= p <= 65535 for p in configured.values()):
         raise ValueError("Choose distinct ports between 1024 and 65535.")
@@ -63,7 +75,10 @@ def config(root, args, catalog):
     model = next((item for item in catalog if item["id"] == model_id), None)
     if model is None:
         raise ValueError(f"Unknown starter model {model_id}. See `ai-station models`.")
-    tools = sorted(set(saved.get("tools", [])) | set(args.tool))
+    selected = set(saved.get("tools", [])) | set(args.tool)
+    if "tether" in selected:
+        selected.add("open-webui")
+    tools = sorted(selected)
     return saved, model, tools, configured
 
 
@@ -113,22 +128,29 @@ def locked(root):
 
 
 class Station:
-    def __init__(self, root, model, ports, auth):
+    def __init__(self, root, model, ports, auth, slots=1):
         self.ports = ports
         self.model = model
         self.key = auth["key"]
+        self.extra_chat_memory = (slots - 1) * EXTRA_SLOT_MIB
         project = "ai-station-cpu-" + hashlib.sha256(os.fsencode(root)).hexdigest()[:12]
+        self.root = root
         self.command = ["docker", "compose", "--project-name", project, "--project-directory", str(root),
-                        "--env-file", "/dev/null", "-f", str(root / "compose.yaml"), "--profile", "*"]
+                        "--env-file", "/dev/null", "-f", str(root / "compose.yaml")]
         self.env = dict(os.environ, STATION_MODEL=model["filename"], STATION_ALIAS=MODEL_ALIAS,
                         STATION_COMFY_IMAGE=f"{project}-comfyui:cpu",
+                        STATION_PIPER_IMAGE=f"{project}-piper:cpu",
+                        STATION_CONTEXT=str(CHAT_CONTEXT_PER_SLOT * slots),
+                        STATION_CHAT_SLOTS=str(slots),
                         STATION_THREADS=str(max(1, min(4, len(os.sched_getaffinity(0))))),
                         STATION_KEY=self.key, STATION_WEBUI_SECRET=auth["webui"],
-                        STATION_LLAMA_LIMIT=f"{model_storage_mib(model) + 620}m")
+                        STATION_LLAMA_LIMIT=f"{model_storage_mib(model) + 620 + self.extra_chat_memory}m")
         self.env.update({f"STATION_{name.upper()}_PORT": str(port) for name, port in ports.items()})
 
     def compose(self, *args, capture=False):
-        return run(self.command + list(args), env=self.env, capture=capture)
+        speech = self.root / "speech.compose.yaml"
+        overlay = ["-f", str(speech)] if speech.is_file() else []
+        return run(self.command + overlay + ["--profile", "*", *args], env=self.env, capture=capture)
 
     def active(self):
         return set(self.compose("ps", "--status", "running", "--services", capture=True).split())
@@ -139,15 +161,17 @@ class Station:
         desired = tuple(dict.fromkeys(services))
         missing = set(desired) - self.active()
         if missing:
-            need = sum(TOOLS.get(service, 0) for service in missing)
+            need = sum(SERVICES.get(service, 0) for service in missing)
             if "llama" in missing:
-                need += model_storage_mib(self.model) + 400
+                need += model_storage_mib(self.model) + 400 + self.extra_chat_memory
             if "litellm" in missing:
                 need += 900
             guard_memory(need)
             for service in sorted(missing & SERVICE_PORT.keys()):
                 port = self.ports[SERVICE_PORT[service]]
                 with socket.socket() as sock:
+                    # Docker just closed the previous listener during repair.
+                    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
                     try:
                         sock.bind(("127.0.0.1", port))
                     except OSError as exc:
@@ -180,7 +204,8 @@ class Station:
                     raise ValueError("llama.cpp did not load the selected model. Inspect the container logs.")
                 time.sleep(2)
         checks = {"litellm": "/v1/models", "open-webui": "/health",
-                  "n8n": "/healthz/readiness", "comfyui": "/system_stats"}
+                  "n8n": "/healthz/readiness", "comfyui": "/system_stats",
+                  "piper": "/health", "asr": "/health"}
         for service in checks:
             if service not in services:
                 continue
@@ -222,6 +247,45 @@ class Station:
             raise ValueError("The local model returned an empty response.")
         print("Verified: authenticated local chat, model listing, and rejection without a credential.")
 
+    def install_tool(self, tool):
+        if tool == "vscode-continue":
+            import continue_tool
+            continue_tool.install(self.root, install_vscode=True)
+        elif tool in DESKTOP_TOOLS:
+            import desktop
+            desktop.install(self.root, tool)
+        elif tool in ("comfyui", "piper"):
+            if tool == "piper":
+                import speech
+                speech.prepare_assets(self.root, tool)
+                guard_memory(500)
+            else:
+                guard_memory(1400)
+            image = self.env[f"STATION_{'COMFY' if tool == 'comfyui' else 'PIPER'}_IMAGE"]
+            dockerfile = "comfy.Dockerfile" if tool == "comfyui" else "speech.Dockerfile"
+            run(["docker", "build", "--tag", image, "--file", str(self.root / dockerfile), str(self.root)])
+        else:
+            if tool == "asr":
+                import speech
+                speech.prepare_assets(self.root, tool)
+            self.compose("pull", "--policy", "missing", tool)
+
+    def launch(self, tools, folder):
+        if len(tools) != 1 or tools[0] not in DESKTOP_TOOLS:
+            raise ValueError("Select exactly one desktop tool to launch.")
+        tool = tools[0]
+        if tool == "tether":
+            self.start(("open-webui",))
+        else:
+            self.start(CORE)
+        guard_memory(DESKTOP_TOOLS[tool])
+        if tool == "vscode-continue":
+            import continue_tool
+            continue_tool.launch(self.root, folder=folder)
+        else:
+            import desktop
+            desktop.launch(self.root, tool)
+
 
 def execute(args):
     root = args.prefix.expanduser().resolve()
@@ -231,10 +295,12 @@ def execute(args):
             print(f'{item["id"]}\t{item["size"] // MIB} MiB')
         return
     if args.action == "plan":
-        _, model, tools, ports = config(root, args, catalog)
+        saved, model, tools, ports = config(root, args, catalog)
+        slots = chat_slots(saved, args.chat_slots)
         print(json.dumps({"directory": str(root), "mode": "cpu", "available_ram_mib": memory_mib(),
                           "model": model["id"], "weights_mib": model_storage_mib(model),
-                          "core_memory_budget_mib": model_storage_mib(model) + 1900,
+                          "core_memory_budget_mib": model_storage_mib(model) + 1900 + (slots - 1) * EXTRA_SLOT_MIB,
+                          "chat_slots": slots,
                           "tools": tools, "ports": ports}, indent=2))
         return
 
@@ -246,6 +312,7 @@ def execute(args):
         raise ValueError(f"No CPU installation at {root}. Run install first.")
     with locked(root):
         saved, model, tools, ports = config(root, args, catalog)
+        slots = chat_slots(saved, args.chat_slots)
         auth_path = root / "credentials.json"
         auth = json.loads(auth_path.read_text()) if auth_path.exists() else {}
         if args.action == "install":
@@ -254,16 +321,17 @@ def execute(args):
                 if any(entry.name != ".lock" for entry in root.iterdir()):
                     raise ValueError("Choose an empty installation directory.")
                 marker.touch()
-            settings = {"model": model["id"], "tools": tools, "ports": ports}
-            if saved and (saved["model"] != model["id"] or saved["ports"] != ports):
-                if Station(root, model, ports, auth).active():
-                    raise ValueError("Stop AI Station before changing its model or ports.")
+            settings = {"model": model["id"], "tools": tools, "ports": ports, "chat_slots": slots}
+            port_changed = any(value != ports[key] for key, value in saved.get("ports", {}).items())
+            if saved and (saved["model"] != model["id"] or port_changed or chat_slots(saved, None) != slots):
+                if Station(root, model, ports, auth, slots).active():
+                    raise ValueError("Stop AI Station before changing its model, ports, or chat slots.")
             if not auth:
                 auth = {"key": "sk-" + secrets.token_hex(24), "webui": secrets.token_hex(32)}
                 record(auth_path, auth)
-            station = Station(root, model, ports, auth)
+            station = Station(root, model, ports, auth, slots)
             if not saved or not set(CORE).issubset(station.active()):
-                guard_memory(model_storage_mib(model) + 1300)
+                guard_memory(model_storage_mib(model) + 1300 + station.extra_chat_memory)
             (root / "models").mkdir(exist_ok=True)
             for name in FILES:
                 source, target = SOURCE / name, root / name
@@ -276,32 +344,33 @@ def execute(args):
             settings["tools"] = sorted(set(saved.get("tools", [])) & set(tools))
             record(root / "settings.json", settings)
             station.start(CORE)
-            for tool in (tool for tool in tools if tool != "comfyui"):
-                station.compose("pull", "--policy", "missing", tool)
+            for tool in tools:
+                station.install_tool(tool)
                 settings["tools"] = sorted(set(settings["tools"]) | {tool})
-                record(root / "settings.json", settings)
-            if "comfyui" in tools:
-                guard_memory(1400)
-                run(["docker", "build", "--tag", station.env["STATION_COMFY_IMAGE"],
-                     "--file", str(root / "comfy.Dockerfile"), str(root)])
-                settings["tools"] = sorted(set(settings["tools"]) | {"comfyui"})
                 record(root / "settings.json", settings)
             print(f"Installed. Run {root / 'ai-station'} status or verify.")
             return
 
-        if args.model or any(getattr(args, f"{port}_port") is not None for port in PORTS):
-            raise ValueError("Model and port options are available on install and plan.")
+        if args.model or args.chat_slots is not None or any(getattr(args, f"{port}_port") is not None for port in PORTS):
+            raise ValueError("Model, port, and chat-slot options are available on install and plan.")
         if set(args.tool) - set(saved.get("tools", [])):
             raise ValueError("Select this tool during installation before using it.")
-        station = Station(root, model, ports, auth)
-        if args.action == "start":
+        station = Station(root, model, ports, auth, slots)
+        if args.action == "launch":
+            station.launch(args.tool, args.folder)
+        elif set(args.tool) & DESKTOP_TOOLS.keys():
+            raise ValueError("Use launch for a desktop application.")
+        elif args.action == "start":
             station.start(tuple(args.tool) or CORE)
         elif args.action == "stop":
             station.compose("stop", *args.tool)
         elif args.action == "restart":
-            services = tuple(args.tool) or tuple(sorted(station.active()))
+            active = station.active()
+            services = tuple(args.tool) or tuple(sorted(active))
             if not services:
                 raise ValueError("No running services. Use start first.")
+            if set(services) - active:
+                raise ValueError("Start the selected services before restarting them.")
             station.compose("restart", *services)
             station.ready(services)
         elif args.action == "status":
@@ -314,10 +383,12 @@ def main():
     default = (SOURCE if (SOURCE / "settings.json").is_file() else
                Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local/share"))) / "ai-station-cpu")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("plan", "install", "start", "stop", "restart", "status", "verify", "models"))
+    parser.add_argument("action", choices=("plan", "install", "start", "stop", "restart", "status", "verify", "models", "launch"))
     parser.add_argument("--prefix", type=Path, default=default, help="Installation directory.")
     parser.add_argument("--model", help="Starter model ID. See models.")
+    parser.add_argument("--chat-slots", type=int, choices=range(1, 5), help="Simultaneous chat requests for the selected model.")
     parser.add_argument("--tool", action="append", choices=TOOLS, default=[], help="Select an optional tool. Repeat as needed.")
+    parser.add_argument("--folder", type=Path, help="Workspace folder when launching VS Code.")
     for port in PORTS:
         parser.add_argument(f"--{port}-port", type=int)
     args = parser.parse_args()
