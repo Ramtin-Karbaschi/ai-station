@@ -81,7 +81,12 @@ function Test-Installer {
     if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $item.Length -le 0 -or $item.Length -gt $maxSetupBytes) {
         throw 'The staged installer must be a regular file within the permitted size.'
     }
-    $actualHash = (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+    $hasher = [Security.Cryptography.SHA256]::Create()
+    try {
+        $inputFile = [IO.File]::OpenRead($Path)
+        try { $actualHash = [BitConverter]::ToString($hasher.ComputeHash($inputFile)).Replace('-','').ToLowerInvariant() }
+        finally { $inputFile.Dispose() }
+    } finally { $hasher.Dispose() }
     if ($actualHash -ne $ExpectedHash.ToLowerInvariant()) { throw 'Installer SHA-256 does not match the release digest.' }
     $product = Get-ProductVersion $Path
     if ((Convert-Version $product) -ne (Convert-Version $ExpectedVersion)) {
@@ -493,6 +498,7 @@ try {
         $info.Arguments = $command -join ' '
         $info.UseShellExecute = $false
         $info.CreateNoWindow = $true
+        $info.EnvironmentVariables.Remove('PSModulePath')
         [Diagnostics.Process]::Start($info).Dispose()
     }
 }

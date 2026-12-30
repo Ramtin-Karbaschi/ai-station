@@ -8,7 +8,8 @@ ROOT = Path(__file__).resolve().parents[1]
 class WindowsUpdateContractTests(unittest.TestCase):
     def test_updater_verifies_hash_and_product_version_before_apply(self):
         text = (ROOT / "install/windows/Update-AIStationWindows.ps1").read_text(encoding="utf-8")
-        self.assertIn("Get-FileHash -LiteralPath $Path -Algorithm SHA256", text)
+        self.assertIn("[Security.Cryptography.SHA256]::Create()", text)
+        self.assertIn("$hasher.ComputeHash($inputFile)", text)
         self.assertIn("Installer ProductVersion '$product' does not match", text)
         self.assertIn("New-RollbackSnapshot", text)
         self.assertIn("Restore-RollbackSnapshot", text)

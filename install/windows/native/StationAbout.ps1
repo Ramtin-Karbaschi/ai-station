@@ -21,6 +21,7 @@ function Start-StationUpdateWorker([string[]]$Arguments,[switch]$Capture) {
     $info.RedirectStandardOutput = $Capture
     $info.RedirectStandardError = $Capture
     if ($Capture) { $info.StandardOutputEncoding = [Text.Encoding]::UTF8 }
+    $info.EnvironmentVariables.Remove('PSModulePath')
     return [Diagnostics.Process]::Start($info)
 }
 
