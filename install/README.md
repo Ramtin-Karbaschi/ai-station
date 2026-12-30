@@ -1,6 +1,7 @@
 # AI Station install pack
 
 Downloadable helpers for standing up AI Station from GitHub.
+These scripts do **not** replace NVIDIA driver / WSL2 / Docker prerequisites.
 
 ## Prerequisites (once per machine)
 
