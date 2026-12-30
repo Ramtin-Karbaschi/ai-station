@@ -31,7 +31,7 @@ services:
     networks: [default, inference]
 
   open-webui:
-    image: ghcr.io/open-webui/open-webui@sha256:a26effeb220e132482bf7e0560b3404843e7bc40d23051144e062960df8df6b0
+    image: ghcr.io/open-webui/open-webui@sha256:f5c36d2d6c39fa6dac100ef6907d741b9571ab3d7be2368a06fa6fc13c35e25f
     profiles: [open-webui]
     environment:
       OPENAI_API_BASE_URL: http://litellm:4000/v1
@@ -44,6 +44,9 @@ services:
       ENABLE_BASE_MODELS_CACHE: "false"
       OFFLINE_MODE: "true"
       HF_HUB_OFFLINE: "1"
+      RAG_EMBEDDING_ENGINE: openai
+      RAG_OPENAI_API_BASE_URL: http://litellm:4000/v1
+      RAG_OPENAI_API_KEY: ${STATION_KEY}
       RAG_EMBEDDING_MODEL_AUTO_UPDATE: "false"
     volumes:
       - webui:/app/backend/data

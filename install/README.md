@@ -103,7 +103,9 @@ installation and rerun setup with `--api-port`, `--webui-port`,
 `--n8n-port`, or `--comfy-port` as appropriate. The `status`, `stop`,
 and `restart` commands manage the services without removing their data.
 Open WebUI and n8n ask you to create an owner account the first time you open
-their pages. Open WebUI receives the local gateway connection automatically.
+their pages. This profile uses Open WebUI Slim for chat, with the local
+gateway connected automatically. The NVIDIA deployment offers the separate
+document retrieval stack.
 
 ComfyUI runs on CPU and has its own persistent model and output volumes.
 Workflows that require large weights must fit the host before use. This
