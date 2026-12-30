@@ -156,7 +156,12 @@ benchmarks/results/**/retrieval/*
 /AGENTS.md
 /CLAUDE.md
 
-/.github/
+!/.github/
+/.github/*
+!/.github/workflows/
+/.github/workflows/*
+!/.github/workflows/windows-release.yml
+!/.github/workflows/development-workstation.yml
 
 # Local generated manifests containing runtime details
 compose-resolved-sensitive.yaml
@@ -174,3 +179,6 @@ compose-resolved-sensitive.yaml
 /config/registry/projects.yaml
 
 # END AI-STATION RELEASE EXCLUSIONS
+
+# Build outputs distributed through GitHub Releases.
+/dist/windows/

@@ -1,7 +1,52 @@
 # AI Station install pack
 
 Downloadable helpers for standing up AI Station from GitHub.
-These scripts do **not** replace NVIDIA driver / WSL2 / Docker prerequisites.
+
+## Windows native
+
+Run `AIStation-Setup.exe` on Windows x64. Choose the installation folder and
+the desktop shortcut on the first setup page, then choose Everyday use,
+AI development and programming, or Custom selection. Setup provisions
+llama.cpp, LiteLLM, and ComfyUI and downloads selected optional packages.
+The Windows setup uses an internet connection and stores model weights
+separately from the executable.
+
+Open **AI Station** from the Start menu after installation. Its Tools, Models,
+Profiles & ports, and Guides tabs cover launching installed tools,
+verifying and activating local models, and changing loopback ports. VS Code
+with Continue uses the Windows LiteLLM gateway at `http://127.0.0.1:4000/v1`
+unless you change the API port.
+
+To build or inspect the setup in the native checkout, use Windows PowerShell
+and Inno Setup 6.
+
+~~~powershell
+.\install\windows\Build-AIStationSetup.ps1
+.\install\windows\Install-AIStationWorkstation.ps1 -InstallRoot 'D:\AI Station' -Profile Development -PlanOnly
+.\install\windows\Start-AIStationWindows.ps1 -Action Status
+~~~
+
+The build writes `AIStation-Setup.exe`, its SHA-256 file, and a software bill of
+materials under `dist/windows` unless you supply a different output folder.
+See the [Windows workstation guides](../docs/windows/WORKSTATION_GUIDES.md).
+
+The desktop setup targets Windows x64 build 19041 or newer. The first
+acceptance host was a Windows 10 22H2 laptop with 16 GB of RAM and no usable
+CUDA runtime. The Windows 11 setup is awaiting compatibility feedback.
+Model fit and generation speed depend on the host. ComfyUI downloads the
+weights a workflow requires only after it checks the available resources.
+Open WebUI and n8n ask you to create a local account, and Tether asks you to
+approve the device. Follow the first-run instructions in the Guides tab.
+
+For **About → Check for updates**, attach `AIStation-Setup.exe` to a stable
+GitHub release whose tag matches the installer's numeric product version
+(for example, `v0.1.7`). The updater verifies GitHub's SHA-256 asset digest
+before running Setup in update mode. This mode keeps local models, settings,
+and the existing selection of workstation tools.
+
+## Legacy install pack
+
+The following bootstrap commands are for the previous Linux and Windows/WSL deployments.
 
 ## Prerequisites (once per machine)
 
@@ -179,7 +224,7 @@ ai status
 ai verify
 ~~~
 
-Windows day-to-day: use Desktop shortcuts **AI Station** / **AI Station Manager**.
+For the legacy Windows deployment, use the **AI Station** and **AI Station Manager** shortcuts.
 
 Application API:
 

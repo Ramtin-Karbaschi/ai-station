@@ -1,0 +1,57 @@
+name: Development workstation packages
+
+on:
+  push:
+    branches: [development]
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Test Linux CPU setup
+        run: |
+          bash -n install/linux/install-ai-station.sh
+          python3 -m unittest discover -s tests -p 'test_linux_*.py'
+          python3 -m unittest discover -s tests -p test_continue_tool.py
+      - name: Build Linux package
+        run: |
+          mkdir -p dist/linux
+          git archive --format=tar.gz --prefix=ai-station-linux-cpu/ \
+            --output=dist/linux/AIStation-Linux-CPU.tar.gz HEAD LICENSE install/README.md install/linux
+          cd dist/linux
+          sha256sum AIStation-Linux-CPU.tar.gz > AIStation-Linux-CPU.tar.gz.sha256
+      - name: Upload Linux package
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: AIStation-Linux-CPU
+          path: dist/linux/
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Test Windows setup contracts
+        shell: pwsh
+        run: |
+          $shell = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
+          foreach ($check in @('native_entry', 'native_plan', 'native_packages', 'native_port_validation', 'setup_service_transition', 'update_rollback')) {
+            & $shell -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "tests/test_windows_$check.ps1"
+            if ($LASTEXITCODE -ne 0) { throw "Windows fixture failed: $check" }
+          }
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --no-progress --yes
+      - name: Build Windows setup
+        shell: pwsh
+        run: ./install/windows/Build-AIStationSetup.ps1 -OutputDirectory $pwd/dist/windows
+      - name: Upload Windows setup
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: AIStation-Windows
+          path: dist/windows/
+          if-no-files-found: error

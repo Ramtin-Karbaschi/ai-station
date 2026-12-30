@@ -1,0 +1,79 @@
+{
+  "llama-cpp": {
+    "version": "b13418",
+    "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13418/llama-b13418-bin-win-cpu-x64.zip",
+    "sha256": "04e64b1c07fb7ef70a332fcb6ed44accbc444ef56600b3b4046cfdbf870d36b9"
+  },
+  "uv": {
+    "version": "0.9.18",
+    "url": "https://github.com/astral-sh/uv/releases/download/0.9.18/uv-x86_64-pc-windows-msvc.zip",
+    "sha256": "28cbe5d30907a774bfe27a517a39b494ec6f7d3816bda8bbf6f9645490449182"
+  },
+  "llama-cpp-vulkan": {
+    "version": "b13418",
+    "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13418/llama-b13418-bin-win-vulkan-x64.zip",
+    "sha256": "a11727d76da7202156f9f06b46a06b043d09c6071465c590301c45f25cb8ea0a"
+  },
+  "litellm": { "version": "1.113.5", "python": "3.12", "source": "https://pypi.org/project/litellm/1.113.5/" },
+  "berd": {
+    "version": "0.6.5",
+    "url": "https://github.com/block/berd/releases/download/v0.6.5/Berd_0.6.5_windows-x86_64-setup.exe",
+    "sha256": "64a2d5efa01d0238168ba8f3a36134c0db00369d6c6ad17373d6c484dbc7d40c"
+  },
+  "comfyui": {
+    "version": "0.49.0",
+    "url": "https://github.com/Comfy-Org/ComfyUI/releases/download/v0.49.0/ComfyUI_windows_portable_nvidia.7z",
+    "sha256": "e9b0c0ca2cb171082f814489e106e377aaa20034aa3a9acb3ffd32667e95405d",
+    "size": 2061674932,
+    "architecture": "windows-x64-nvidia",
+    "extractor": {
+      "version": "26.06",
+      "url": "https://github.com/ip7z/7zip/releases/download/26.06/7zr.exe",
+      "sha256": "e80db2dad715a6c5adabe292d31ed54e11f4e9b99ca349827b50573b175891bc"
+    }
+  },
+  "ffmpeg": {
+    "version": "9.1",
+    "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip",
+    "sha256": "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd",
+    "size": 119467219,
+    "executables": ["bin/ffmpeg.exe", "bin/ffprobe.exe"]
+  },
+  "vscode-continue": {
+    "version": "2.0.0",
+    "extensionId": "Continue.continue",
+    "source": "https://marketplace.visualstudio.com/items?itemName=Continue.continue"
+  },
+  "open-webui": {
+    "available": true,
+    "version": "0.13.5",
+    "python": "3.12",
+    "url": "https://files.pythonhosted.org/packages/f0/32/4e3cee07c1380036657e9ce529e44aa7b2110f9d3802a943ac9976155b9f/open_webui-0.13.5-py3-none-any.whl",
+    "sha256": "1ec6a9ea4cc89a8512db5baab877dae1c51d6535077a12d10d06a3136a9368b6",
+    "source": "https://pypi.org/project/open-webui/0.13.5/",
+    "managedPyCompatibility": "replace-dir-tmp"
+  },
+  "tether": {
+    "available": true,
+    "version": "0.2.0",
+    "architecture": "windows-x64",
+    "url": "https://github.com/open-webui/tether/releases/download/v0.2.0/tether-x64-setup.exe",
+    "sha256": "25c5e2cdfe83e796f053b6df61cf9af391dc8e4eed97a796ad58dd574e5b9b94",
+    "source": "https://github.com/open-webui/tether/releases/tag/v0.2.0",
+    "publisher": "Open WebUI"
+  },
+  "n8n": {
+    "available": false,
+    "source": "https://docs.n8n.io/hosting/installation/npm/"
+  },
+  "training": {
+    "available": false,
+    "source": "https://pytorch.org/get-started/locally/",
+    "packages": ["torch", "peft"]
+  },
+  "ocr": { "available": false },
+  "rag": { "available": false },
+  "piper": { "available": false },
+  "asr": { "available": false },
+  "searxng": { "available": false }
+}

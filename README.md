@@ -7,7 +7,7 @@
 <br>
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-0ea5e9.svg)](LICENSE)
-![Platform](https://img.shields.io/badge/platform-WSL2%20%7C%20Linux-0f766e.svg)
+![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Linux-0f766e.svg)
 ![Runtime](https://img.shields.io/badge/runtime-Docker%20Compose-2496ed.svg)
 ![GPU](https://img.shields.io/badge/GPU-NVIDIA-76b900.svg)
 ![Privacy](https://img.shields.io/badge/inference-100%25%20local-14b8a6.svg)
@@ -19,6 +19,8 @@ document understanding, search, and speech — without sending prompts to a
 cloud API.
 
 [Quick start](#quick-start) ·
+[Windows setup](#windows-desktop) ·
+[Linux CPU setup](install/README.md#linux-cpu) ·
 [Download install pack](#download--install) ·
 [See the architecture](#architecture) ·
 [Read the docs](#documentation) ·
@@ -29,10 +31,28 @@ cloud API.
 
 ## Overview
 
-AI Station is a production-oriented local AI foundation for
-**Linux and Windows 11 + WSL2** with **NVIDIA GPUs**.
+AI Station offers a native Windows desktop installer and a Docker Compose
+deployment for Linux. The Compose deployment also supports the existing WSL2
+workflow.
 
-It combines a browser UI, OpenAI-compatible local inference, document
+## Windows desktop
+
+Download `AIStation-Setup.exe` and its SHA-256 file from the
+[GitHub releases](https://github.com/Ramtin-Karbaschi/ai-station/releases).
+Choose a folder and the tools you want in Setup. Open AI Station from the
+Start menu to launch tools, download models, change ports, and read the
+first-run guides. Windows setup uses native runtimes and runs without WSL
+or Docker.
+
+The setup was exercised on Windows 10 22H2 x64 with 16 GB of RAM using
+the CPU inference path. Windows 11 compatibility is awaiting user feedback.
+See the [Windows installation guide](install/README.md#windows-native).
+Development builds for Windows and Linux CPU are available from the
+[workstation package workflow](https://github.com/Ramtin-Karbaschi/ai-station/actions/workflows/development-workstation.yml).
+
+## Compose deployment
+
+The Compose deployment combines a browser UI, OpenAI-compatible local inference, document
 extraction, Persian OCR, local web search, embeddings, vector storage, and
 speech recognition in one controlled environment.
 
@@ -62,7 +82,7 @@ Priorities:
 > Start with `http://127.0.0.1:3000` and keep the keys, documents, and
 > context where they belong.
 
-## Current status
+## Compose deployment status
 
 | Area | Status |
 |---|---|
