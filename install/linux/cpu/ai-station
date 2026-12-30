@@ -167,6 +167,18 @@ class Station:
             return json.load(reply)
 
     def ready(self, services):
+        if "llama" in services:
+            container = self.compose("ps", "-q", "llama", capture=True).strip()
+            if not container:
+                raise ValueError("The llama.cpp container is not running.")
+            deadline = time.monotonic() + 180
+            while True:
+                health = run(["docker", "inspect", "-f", "{{.State.Health.Status}}", container], capture=True).strip()
+                if health == "healthy":
+                    break
+                if health == "unhealthy" or time.monotonic() >= deadline:
+                    raise ValueError("llama.cpp did not load the selected model. Inspect the container logs.")
+                time.sleep(2)
         checks = {"litellm": "/v1/models", "open-webui": "/health",
                   "n8n": "/healthz/readiness", "comfyui": "/system_stats"}
         for service in checks:
