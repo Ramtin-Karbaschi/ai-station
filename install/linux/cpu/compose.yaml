@@ -80,6 +80,8 @@ services:
     image: ${STATION_COMFY_IMAGE}
     pull_policy: never
     profiles: [comfyui]
+    init: true
+    stop_grace_period: 30s
     environment:
       OMP_NUM_THREADS: ${STATION_THREADS}
       MKL_NUM_THREADS: ${STATION_THREADS}
