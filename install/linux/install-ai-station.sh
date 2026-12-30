@@ -2,34 +2,29 @@
 # Bootstrap AI Station on Linux.
 set -Eeuo pipefail
 
-if [[ ${1:-} == --cpu ]]; then
-  shift
-  mode=cpu
-elif [[ ${1:-} == --nvidia ]]; then
-  shift
-  mode=nvidia
-elif command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi -L 2>/dev/null | grep -q '^GPU '; then
-  mode=nvidia
-else
-  mode=cpu
-fi
-
-if [[ $mode == cpu ]]; then
-  here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
-  if [[ ! -f "$here/cpu/ai-station" ]]; then
-    echo "CPU setup needs the extracted Linux install pack or a source checkout." >&2
-    exit 1
-  fi
+here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+if [[ ${1:-} != --legacy-nvidia ]] &&
+   { [[ ${1:-} != --nvidia ]] || [[ -f "$here/workstation/ai-station" ]]; }; then
+  options=()
+  case "${1:-}" in
+    --cpu) options=(--backend cpu); shift ;;
+    --nvidia) options=(--backend cuda); shift ;;
+  esac
   action=install
   if [[ ${1:-} == --plan ]]; then
     action=plan
     shift
   fi
-  exec python3 "$here/cpu/ai-station" "$action" "$@"
+  if [[ ! -f "$here/workstation/ai-station" ]]; then
+    echo "Download and extract AIStation-Linux.tar.gz before running this installer." >&2
+    exit 1
+  fi
+  exec python3 "$here/workstation/ai-station" "$action" "${options[@]}" "$@"
 fi
 
+shift
 if (( $# )); then
-  echo "Usage: $0 [--nvidia | --cpu [--plan] [CPU options]]" >&2
+  echo "Usage: $0 [--legacy-nvidia | [--plan] [--backend auto|cpu|cuda] [workstation options]]" >&2
   exit 2
 fi
 

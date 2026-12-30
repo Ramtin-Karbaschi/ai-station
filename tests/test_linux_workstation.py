@@ -14,11 +14,11 @@ from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "install/linux/cpu/ai-station"
-COMPOSE = ROOT / "install/linux/cpu/compose.yaml"
+CLI = ROOT / "install/linux/workstation/ai-station"
+COMPOSE = ROOT / "install/linux/workstation/compose.yaml"
 
 
-def load_cpu_cli():
+def load_station_cli():
     # The target is Linux; this shim only lets the stdlib fixture suite run on
     # a Windows checkout without changing the production CLI's Linux locking.
     if sys.platform == "win32" and "fcntl" not in sys.modules:
@@ -27,6 +27,7 @@ def load_cpu_cli():
         fcntl.LOCK_NB = 4
         fcntl.flock = lambda handle, flags: None
         sys.modules["fcntl"] = fcntl
+    sys.path.insert(0, str(CLI.parent))
     loader = importlib.machinery.SourceFileLoader("ai_station_cpu", str(CLI))
     spec = importlib.util.spec_from_loader(loader.name, loader)
     if spec is None or spec.loader is None:
@@ -37,10 +38,10 @@ def load_cpu_cli():
     return module
 
 
-class LinuxCpuFixtureTests(unittest.TestCase):
+class LinuxWorkstationFixtureTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.cpu = load_cpu_cli()
+        cls.cpu = load_station_cli()
         cls.catalog = json.loads((CLI.parent / "models.json").read_text(encoding="utf-8"))
 
     def run_cli(self, *args: str) -> subprocess.CompletedProcess[str]:
@@ -57,12 +58,12 @@ class LinuxCpuFixtureTests(unittest.TestCase):
             self.skipTest("CLI requires Linux fcntl; execute this fixture on the target Linux host")
         with tempfile.TemporaryDirectory() as directory:
             prefix = Path(directory) / "station"
-            result = self.run_cli("plan", "--prefix", str(prefix))
+            result = self.run_cli("plan", "--prefix", str(prefix), "--backend", "cpu")
             self.assertEqual(result.returncode, 0, result.stderr)
             plan = json.loads(result.stdout)
-            self.assertEqual(plan["mode"], "cpu")
+            self.assertEqual(plan["backend"], {"backend": "cpu"})
             self.assertEqual(plan["directory"], str(prefix.resolve()))
-            choice = self.catalog[-1] if plan["available_ram_mib"] >= 5000 else self.catalog[0]
+            choice = self.cpu.hardware.choose_model(self.catalog, {"backend": "cpu"}, plan["available_ram_mib"], 1)
             self.assertEqual(plan["model"], choice["id"])
             self.assertEqual(plan["ports"], {"api": 4000, "webui": 3000, "n8n": 5678, "comfy": 8188, "piper": 18095, "asr": 18096})
             self.assertFalse(prefix.exists(), "plan must not create an installation")
@@ -70,7 +71,7 @@ class LinuxCpuFixtureTests(unittest.TestCase):
     def test_compose_is_cpu_only_and_loopback_bound(self) -> None:
         compose = COMPOSE.read_text(encoding="utf-8")
         self.assertRegex(compose, r"ghcr\.io/ggml-org/llama\.cpp@sha256:[0-9a-f]{64}")
-        self.assertIn('"--n-gpu-layers", "0"', compose)
+        self.assertIn('"--n-gpu-layers", "${STATION_GPU_LAYERS:-0}"'.replace("\$","$"), compose)
         self.assertNotIn("gpus:", compose)
         for port in ("API", "WEBUI", "N8N", "COMFY"):
             self.assertIn(f'127.0.0.1:${{STATION_{port}_PORT}}:', compose)
@@ -96,7 +97,7 @@ class LinuxCpuFixtureTests(unittest.TestCase):
 
     def test_capacity_guard_refuses_when_ram_is_too_low(self) -> None:
         model = self.catalog[0]
-        required = self.cpu.model_storage_mib(model) + 1300
+        required = self.cpu.hardware.weights_mib(model) + 1300
         with patch.object(self.cpu, "memory_mib", return_value=100):
             with self.assertRaisesRegex(ValueError, "100 MiB available"):
                 self.cpu.guard_memory(required)
@@ -138,11 +139,71 @@ class LinuxCpuFixtureTests(unittest.TestCase):
             auth = {"key": "test-key", "webui": "test-webui"}
             with patch.object(self.cpu.os, "sched_getaffinity", return_value={0, 1, 2, 3}, create=True):
                 station = self.cpu.Station(root, model, ports, auth)
-            expected = "ai-station-cpu-" + hashlib.sha256(str(root).encode()).hexdigest()[:12]
+            expected = "ai-station-" + hashlib.sha256(str(root).encode()).hexdigest()[:12]
             self.assertIn(expected, station.command)
             self.assertIn("--project-directory", station.command)
             self.assertIn(str(root), station.command)
             self.assertEqual(station.env["STATION_API_PORT"], "4400")
+
+
+    def test_auto_checks_cuda_using_the_same_pinned_image_as_setup(self):
+        gpu = "GPU-12345678-4321-1234-1234-000000000001"
+        hardware = self.cpu.hardware
+        with patch.object(hardware.shutil, "which", return_value="/usr/bin/nvidia-smi"), \
+             patch.object(hardware, "query", side_effect=[
+                 f"{gpu}, 8120, 8.6\n", '{"nvidia":{}}', "Available devices:\n  CUDA0: NVIDIA test\n"
+             ]) as query:
+            self.assertEqual(hardware.select("auto", probe=True),
+                             {"backend": "cuda", "device": gpu, "free_mib": 8120})
+        command = query.call_args.args[0]
+        self.assertIn(f"device={gpu}", command)
+        self.assertIn(hardware.CUDA_IMAGE, command)
+        self.assertNotIn("--privileged", command)
+        self.assertEqual(command[command.index("--network") + 1], "none")
+
+    def test_auto_falls_back_when_the_container_cannot_access_cuda(self):
+        gpu = "GPU-12345678-4321-1234-1234-000000000001"
+        hardware = self.cpu.hardware
+        for policy in ("auto", "cuda"):
+            with patch.object(hardware.shutil, "which", return_value="/usr/bin/nvidia-smi"), \
+                 patch.object(hardware, "query", side_effect=[f"{gpu}, 8120, 8.6\n", '{"nvidia":{}}', ""]):
+                if policy == "auto":
+                    self.assertEqual(hardware.select(policy, probe=True), {"backend": "cpu"})
+                else:
+                    with self.assertRaisesRegex(ValueError, "working NVIDIA Docker runtime"):
+                        hardware.select(policy, probe=True)
+
+    def test_model_choice_scales_with_available_memory(self):
+        hardware = self.cpu.hardware
+        weak = hardware.choose_model(self.catalog, hardware.CPU, 2500, 1)
+        strong = hardware.choose_model(self.catalog, {"backend": "cuda", "free_mib": 24 * 1024}, 40 * 1024, 3)
+        self.assertEqual(weak["id"], self.catalog[0]["id"])
+        self.assertEqual(strong["id"], self.catalog[-1]["id"])
+        self.assertLess(hardware.gpu_need(strong, 3), 24 * 1024)
+
+    def test_legacy_install_retains_its_project_with_a_cuda_backend(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".ai-station-cpu").touch()
+            device = "GPU-12345678-4321-1234-1234-000000000001"
+            auth = {"key": "fixture-key", "webui": "fixture-webui"}
+            with patch.object(self.cpu.os, "sched_getaffinity", return_value={0}, create=True):
+                cpu = self.cpu.Station(root, self.catalog[0], self.cpu.PORTS, auth)
+                cuda = self.cpu.Station(root, self.catalog[0], self.cpu.PORTS, auth,
+                                        compute={"backend": "cuda", "device": device})
+            self.assertEqual(cpu.command, cuda.command)
+            self.assertTrue(cuda.command[cuda.command.index("--project-name") + 1].startswith("ai-station-cpu-"))
+            with patch.object(self.cpu, "run") as compose:
+                cuda.compose("config", "--quiet")
+            self.assertIn(str(root / "compose.cuda.yaml"), compose.call_args.args[0])
+            self.assertEqual(compose.call_args.kwargs["env"]["STATION_GPU_LAYERS"], "999")
+
+
+    def test_remote_docker_is_rejected_before_provisioning(self):
+        with patch.dict(self.cpu.os.environ, {"DOCKER_CONTEXT": "remote-fixture"}), \
+             patch.object(self.cpu, "run", return_value="ssh://host.example"):
+            with self.assertRaisesRegex(ValueError, "local Docker socket"):
+                self.cpu.require_local_docker()
 
 
 if __name__ == "__main__":

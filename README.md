@@ -20,7 +20,7 @@ cloud API.
 
 [Quick start](#quick-start) ·
 [Windows setup](#windows-desktop) ·
-[Linux CPU setup](install/README.md#linux-cpu) ·
+[Linux setup](install/README.md#linux) ·
 [Download install pack](#download--install) ·
 [See the architecture](#architecture) ·
 [Read the docs](#documentation) ·
@@ -37,20 +37,22 @@ workflow.
 
 ## Windows desktop
 
-Download `AIStation-Setup.exe` and its SHA-256 file from the
-[GitHub releases](https://github.com/Ramtin-Karbaschi/ai-station/releases).
+Download [AIStation-Setup.exe](https://github.com/Ramtin-Karbaschi/ai-station/releases/latest/download/AIStation-Setup.exe)
+and [its SHA-256 file](https://github.com/Ramtin-Karbaschi/ai-station/releases/latest/download/AIStation-Setup.exe.sha256).
 Choose a folder and the tools you want in Setup. Open AI Station from the
 Start menu to launch tools, download models, change ports, and read the
-first-run guides. Windows setup uses native runtimes and runs without WSL
-or Docker.
+first-run guides. Windows setup uses native runtimes. See the
+[Windows installation guide](install/README.md#windows-native).
 
-The setup was exercised on Windows 10 22H2 x64 with 16 GB of RAM using
-the CPU inference path. Windows 11 compatibility is awaiting user feedback.
-See the [Windows installation guide](install/README.md#windows-native).
-The development packages include a [Windows installer](https://github.com/Ramtin-Karbaschi/ai-station/releases/download/development-0.1.7.2/AIStation-Setup.exe)
-and a [Linux CPU installer](https://github.com/Ramtin-Karbaschi/ai-station/releases/download/development-0.1.7.2/AIStation-Linux-CPU.tar.gz).
-See the [development prerelease](https://github.com/Ramtin-Karbaschi/ai-station/releases/tag/development-0.1.7.2)
-for SHA-256 files and validation details.
+## Linux workstation
+
+Download [AIStation-Linux.tar.gz](https://github.com/Ramtin-Karbaschi/ai-station/releases/latest/download/AIStation-Linux.tar.gz)
+and [its SHA-256 file](https://github.com/Ramtin-Karbaschi/ai-station/releases/latest/download/AIStation-Linux.tar.gz.sha256).
+The same setup offers local chat, media workflows, automation, speech, and
+optional desktop clients. Setup selects an inference backend and starter
+model based on available resources. Compatible NVIDIA systems use CUDA
+when the Docker runtime works. Other systems use the CPU backend. See the
+[Linux installation guide](install/README.md#linux).
 
 ## Compose deployment
 
@@ -156,7 +158,7 @@ Application code and persistent data stay separated:
 /srv/ai-station          Models, caches, backups and runtime data
 ~~~
 
-## Requirements
+## Managed Compose deployment requirements
 
 ### Host
 
@@ -178,58 +180,33 @@ Application code and persistent data stay separated:
 
 ## Download & install
 
-Start with the install pack attached to the [latest GitHub Release](https://github.com/Ramtin-Karbaschi/ai-station/releases/latest).
-Use the exact release tag for both the ZIP and its adjacent `SHA256SUMS`, and
-verify the checksum before extracting or running anything. The pack pins its
-bootstrap to that release tag; the installation guide has copyable PowerShell
-and Ubuntu/WSL verification commands and expected output.
-
-The host requirements are Ubuntu-class Linux with NVIDIA, or Windows 11 with
-Ubuntu on WSL2, Docker Desktop WSL integration, and the NVIDIA Windows driver.
-Both environments need systemd and working `nvidia-smi`.
-
-Pack contents: [`install/README.md`](install/README.md) ·
-release verification, model downloads, and first chat: [Installation guide](docs/INSTALLATION.md)
+Download the installer and matching checksum for your operating system
+from the [release page](https://github.com/Ramtin-Karbaschi/ai-station/releases/latest).
+Follow the [installation guide](install/README.md) to verify and run it.
+The existing managed Compose deployment uses a separate operator workflow
+described in the [deployment guide](docs/INSTALLATION.md).
 
 ## Quick start
 
-After Docker and NVIDIA work, download and verify the release pack as described
-in the [installation guide](docs/INSTALLATION.md#verify-the-release-install-pack).
-Check the package's first-install status before running its bootstrap.
+### Windows
+
+Run `AIStation-Setup.exe`, choose your tools, then open AI Station from the
+Start menu.
 
 ### Linux
 
+Verify and extract `AIStation-Linux.tar.gz`, then run from the extracted
+directory.
+
 ~~~bash
-cd /opt/ai-station
-sudo ./scripts/ai status
-sudo ./scripts/ai verify
+bash install/linux/install-ai-station.sh --plan --tool open-webui
+bash install/linux/install-ai-station.sh --tool open-webui
+~/.local/share/ai-station/ai-station verify
 ~~~
 
-The installer provisions the current core model set before its first start.
-The weights total 57.19 GiB, including Qwen4 35B A3B and its vision
-projector (31.21 GiB), the retained Qwen3.8 fallback, retrieval, and ASR.
-Download-cache overhead is additional; preflight requires at least 80 GiB free.
-The published `v2026.12.04` pack requires an already provisioned environment.
-See the [first-install status](docs/INSTALLATION.md#first-install-status).
-
-`ai verify` sends a bounded authenticated chat canary through LiteLLM. A
-successful first-run check includes:
-
-~~~text
-OK: LiteLLM public API generated a non-empty chat completion
-~~~
-
-The [synthetic Persian scan benchmark](benchmarks/PERSIAN_SCAN.md) shows how
-to measure OCR, local retrieval, answer accuracy, and page citations.
-
-### Windows 11 + WSL2
-
-Download and verify the release pack in PowerShell, then run
-`install/windows/Install-AIStation.ps1` from the extracted pack. Open the
-Ubuntu WSL terminal and run the model and first-chat commands above.
-
-Use `AI Station/AI Station Manager.cmd` for start/stop, catalog, add, and
-remove. Model bytes stay in WSL under `/srv/ai-station`.
+Existing installations retain their current directory. More tool choices,
+hardware settings, and first-run steps are in the
+[Linux installation guide](install/README.md#linux).
 
 ### Open the console
 
@@ -333,7 +310,7 @@ security vulnerabilities through a public issue.
 | Windows 11 + WSL2 + NVIDIA | Supported |
 | Native Ubuntu + NVIDIA | Supported |
 | Native Windows without WSL2 | Not supported |
-| CPU-only | Bounded chat fallback if an installed model and host resources qualify |
+| Linux without CUDA | Local workstation with CPU inference and hardware-sized models |
 | AMD GPU | Not validated |
 | Public internet exposure | Unsupported |
 | Multi-node | Out of scope |

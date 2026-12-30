@@ -40,9 +40,99 @@ approve the device. Follow the first-run instructions in the Guides tab.
 
 For **About → Check for updates**, attach `AIStation-Setup.exe` to a stable
 GitHub release whose tag matches the installer's numeric product version
-(for example, `v0.1.7`). The updater verifies GitHub's SHA-256 asset digest
+(for example, `v0.1.8`). The updater verifies GitHub's SHA-256 asset digest
 before running Setup in update mode. This mode keeps local models, settings,
 and the existing selection of workstation tools.
+
+## Linux
+
+Extract `AIStation-Linux.tar.gz` for Linux x86_64. This is a per-user
+installation that requires Python 3.11 or newer, curl, Docker, and access
+to Docker Compose through a local Docker socket. Run the following from the
+extracted bundle or source checkout.
+
+```bash
+bash install/linux/install-ai-station.sh --plan --tool open-webui --tool n8n
+bash install/linux/install-ai-station.sh --tool open-webui --tool n8n
+~/.local/share/ai-station/ai-station verify
+~/.local/share/ai-station/ai-station start --tool open-webui
+```
+
+Setup starts llama.cpp and the LiteLLM gateway. It selects a starter model
+from the available memory budget. On a compatible NVIDIA device with a
+working NVIDIA Container Toolkit, setup probes CUDA before using it. Other
+hosts use CPU inference. Both backends use the same commands, tool choices,
+models directory, and application profiles. Setup retains an existing
+installation and its selected backend. To reassess hardware, stop the
+workstation and rerun setup with `--backend auto`. To select a backend
+explicitly, use `--backend cpu` or `--backend cuda`. The plan reports a
+candidate. Installation verifies GPU access before using it.
+
+Select optional tools with repeatable `--tool` flags. Available tools include
+`open-webui`, `n8n`, `comfyui`, `berd`, `tether`, `vscode-continue`,
+`asr`, and `piper`.
+Use `--prefix` to choose another folder and `--model` to select a starter
+model. The `models` command lists the available choices. Setup verifies
+downloads and retains models, credentials, and tool data when rerun.
+
+The service ports are bound to loopback. Defaults are 4000 (gateway),
+3000 (Open WebUI), 5678 (n8n), 8188 (ComfyUI), 18095 (Piper), and
+18096 (ASR). If a port is occupied, stop this installation and rerun setup
+with the matching option from `ai-station --help`. The `status`, `stop`,
+and `restart` commands manage the services without removing their data.
+Use `--chat-slots 3` during setup for three simultaneous requests to the
+selected chat model, subject to the host memory check.
+
+### Desktop clients and first sign-in
+
+`ai-station launch --tool berd`, `--tool tether`, and
+`--tool vscode-continue` launch their respective clients in a Linux desktop
+session. Give VS Code an optional workspace with `--folder`. Setup
+installs the Continue extension and configures it and Berd to address the
+local gateway. Berd and Tether use the pinned Debian x64 packages. The pinned
+Berd build requires AVX2. Both packages require `dpkg-deb` and the vendor's
+desktop dependencies.
+
+On Ubuntu hosts that restrict Electron user namespaces, install the system
+packages once from your desktop or an authenticated terminal. Use the
+verified `tether_amd64.deb` in your AI Station installation under
+`desktop/downloads/` and the VS Code package from the
+[official Linux setup page](https://code.visualstudio.com/docs/setup/linux).
+Run `sudo apt install` with the full path to each package. The Tether 0.2.3
+Debian payload includes group- and world-writable files. After installing it,
+run `sudo chmod -R go-w -- '/opt/Open WebUI Tether'` to restrict changes to
+the package owner. Then launch the apps through AI Station, which selects
+the system programs while retaining
+the existing AI Station profiles and Continue configuration. Launch
+diagnostics are under `desktop/logs/` in the installation directory.
+
+1. Open WebUI and n8n ask you to create an owner account the first time you
+   open their pages. Start the selected service, wait for setup to report
+   readiness, and create its local account.
+2. Launch Tether from AI Station and select **AI Station Local**. Complete
+   the Open WebUI sign-in and approve the connection if prompted.
+3. If the browser cannot connect, run `ai-station status` and verify the
+   saved Open WebUI port. If you changed it, close Tether and launch it again
+   from AI Station. If account approval fails, sign in directly to your
+   local Open WebUI first, then retry in Tether.
+
+The workstation uses Open WebUI Slim for chat. The managed Compose
+deployment offers a separate document retrieval stack.
+
+### Local speech
+
+Start Piper with `ai-station start --tool piper`. Its
+`POST /v1/audio/speech` endpoint serves WAV using voice `en` or `fa`.
+Start ASR with `ai-station start --tool asr`. Upload an audio file as
+multipart data to `POST /v1/audio/transcriptions` using model
+`ai-station-asr`. The ASR server permits same-origin browser access. Both
+speech endpoints are local and start independently
+of chat. If the memory check rejects ASR, run `ai-station stop`, then
+start ASR on its own. Stop ASR before restarting chat on the same host.
+
+ComfyUI uses the workstation's selected backend and has persistent model
+and output volumes. Select workflows whose model weights fit the host.
+Switching backend keeps the volumes and installs the matching runtime.
 
 ## Legacy install pack
 
@@ -66,7 +156,7 @@ docker compose version
 
 ## Option A — Download the install pack from Releases
 
-1. Open the latest release: https://github.com/Ramtin-Karbaschi/ai-station/releases/latest
+1. Open the [legacy install-pack release](https://github.com/Ramtin-Karbaschi/ai-station/releases/tag/v2026.12.04).
 2. Download `ai-station-install-pack.zip`
 3. Extract it and open `install/README.md`
 4. Run the Windows or Linux bootstrap script for your OS
@@ -82,7 +172,7 @@ irm https://raw.githubusercontent.com/Ramtin-Karbaschi/ai-station/main/install/w
 Linux:
 
 ~~~bash
-curl -fsSL https://raw.githubusercontent.com/Ramtin-Karbaschi/ai-station/main/install/linux/install-ai-station.sh | bash -s -- --nvidia
+curl -fsSL https://raw.githubusercontent.com/Ramtin-Karbaschi/ai-station/main/install/linux/install-ai-station.sh | bash -s -- --legacy-nvidia
 ~~~
 
 ## Option C — Clone the full repository (recommended for operators)
@@ -134,96 +224,17 @@ unchanged release checkout. This manifest covers the install pack contents.
 
 Open UI: http://127.0.0.1:3000
 
-## Linux CPU
 
-The CPU setup is a per-user Docker Compose installation for a low-memory
-Linux x86_64 workstation. It requires Python 3.11 or newer, curl, Docker, and
-access to Docker Compose from your user account. Run the following from the
-extracted install pack or source checkout.
-
-```bash
-bash install/linux/install-ai-station.sh --cpu --plan --tool open-webui --tool n8n
-bash install/linux/install-ai-station.sh --cpu --tool open-webui --tool n8n
-~/.local/share/ai-station-cpu/ai-station verify
-~/.local/share/ai-station-cpu/ai-station start --tool open-webui
-```
-
-Setup starts llama.cpp and the LiteLLM gateway. Select optional tools with
-repeatable `--tool` flags. The CPU profile supports `open-webui`, `n8n`,
-`comfyui`, `berd`, `tether`, `vscode-continue`, `asr`, and `piper`.
-Use `--prefix` to choose another folder and `--model` to select a starter
-model. The `models` command lists the available choices. Setup verifies
-downloads and retains models, credentials, and tool data when rerun.
-
-The service ports are bound to loopback. Defaults are 4000 (gateway),
-3000 (Open WebUI), 5678 (n8n), 8188 (ComfyUI), 18095 (Piper), and
-18096 (ASR). If a port is occupied, stop this installation and rerun setup
-with the matching option from `ai-station --help`. The `status`, `stop`,
-and `restart` commands manage the services without removing their data.
-Use `--chat-slots 3` during setup for three simultaneous requests to the
-selected chat model, subject to the host memory check.
-
-### Desktop clients and first sign-in
-
-`ai-station launch --tool berd`, `--tool tether`, and
-`--tool vscode-continue` launch their respective clients in a Linux desktop
-session. Give VS Code an optional workspace with `--folder`. Setup
-installs the Continue extension and configures it and Berd to address the
-local gateway. Berd and Tether use the pinned Debian x64 packages. The pinned
-Berd build requires AVX2. Both packages require `dpkg-deb` and the vendor's
-desktop dependencies.
-
-On Ubuntu hosts that restrict Electron user namespaces, install the system
-packages once from your desktop or an authenticated terminal. Use the
-verified `tether_amd64.deb` in your AI Station installation under
-`desktop/downloads/` and the VS Code package from the
-[official Linux setup page](https://code.visualstudio.com/docs/setup/linux).
-Run `sudo apt install` with the full path to each package. The Tether 0.2.3
-Debian payload includes group- and world-writable files. After installing it,
-run `sudo chmod -R go-w -- '/opt/Open WebUI Tether'` to restrict changes to
-the package owner. Then launch the apps through AI Station, which selects
-the system programs while retaining
-the existing AI Station profiles and Continue configuration. Launch
-diagnostics are under `desktop/logs/` in the installation directory.
-
-1. Open WebUI and n8n ask you to create an owner account the first time you
-   open their pages. Start the selected service, wait for setup to report
-   readiness, and create its local account.
-2. Launch Tether from AI Station and select **AI Station Local**. Complete
-   the Open WebUI sign-in and approve the connection if prompted.
-3. If the browser cannot connect, run `ai-station status` and verify the
-   saved Open WebUI port. If you changed it, close Tether and launch it again
-   from AI Station. If account approval fails, sign in directly to your
-   local Open WebUI first, then retry in Tether.
-
-This CPU profile uses Open WebUI Slim for chat. The NVIDIA deployment offers
-the separate document retrieval stack.
-
-### Speech on CPU
-
-Start Piper with `ai-station start --tool piper`. Its
-`POST /v1/audio/speech` endpoint serves WAV using voice `en` or `fa`.
-Start ASR with `ai-station start --tool asr`. Upload an audio file as
-multipart data to `POST /v1/audio/transcriptions` using model
-`ai-station-asr`. These speech endpoints are local and start independently
-of chat. If the memory check rejects ASR, run `ai-station stop`, then
-start ASR on its own. Stop ASR before restarting chat on the same host.
-
-ComfyUI runs on CPU and has its own persistent model and output volumes.
-Workflows that require large weights must fit the host before use. This
-installation is separate from the NVIDIA deployment described below.
-These scripts do **not** replace NVIDIA driver / WSL2 / Docker prerequisites.
-
-## Linux with NVIDIA (Ubuntu-class)
+## Managed Linux deployment with NVIDIA
 
 ~~~bash
-curl -fsSL https://raw.githubusercontent.com/Ramtin-Karbaschi/ai-station/main/install/linux/install-ai-station.sh | bash -s -- --nvidia
+curl -fsSL https://raw.githubusercontent.com/Ramtin-Karbaschi/ai-station/main/install/linux/install-ai-station.sh | bash -s -- --legacy-nvidia
 ~~~
 
 Or from an extracted pack:
 
 ~~~bash
-bash install/linux/install-ai-station.sh --nvidia
+bash install/linux/install-ai-station.sh --legacy-nvidia
 ~~~
 
 ## After install

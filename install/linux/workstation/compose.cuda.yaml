@@ -1,0 +1,21 @@
+services:
+  llama:
+    image: ${STATION_CUDA_IMAGE}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${STATION_CUDA_DEVICE}"]
+              capabilities: [gpu]
+  comfyui:
+    command: ["python", "main.py", "--listen", "0.0.0.0", "--port", "8188", "--disable-auto-launch"]
+    mem_limit: 4800m
+    memswap_limit: 4800m
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${STATION_CUDA_DEVICE}"]
+              capabilities: [gpu]

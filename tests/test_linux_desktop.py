@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-PATH = Path(__file__).resolve().parents[1] / "install/linux/cpu/desktop.py"
+PATH = Path(__file__).resolve().parents[1] / "install/linux/workstation/desktop.py"
 spec = importlib.util.spec_from_file_location("linux_desktop", PATH)
 desktop = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(desktop)

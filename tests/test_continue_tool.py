@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULE_PATH = ROOT / "install/linux/cpu/continue_tool.py"
+MODULE_PATH = ROOT / "install/linux/workstation/continue_tool.py"
 
 
 def load_module():

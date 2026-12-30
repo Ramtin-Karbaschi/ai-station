@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install and control a user-scoped AI Station CPU workstation."""
+"""Install and control a user-scoped AI Station workstation."""
 
 import argparse
 from contextlib import contextmanager
@@ -18,10 +18,13 @@ import time
 import urllib.error
 import urllib.request
 
+import hardware
+
 SOURCE = Path(__file__).resolve().parent
 FILES = (
     "ai-station", "compose.yaml", "litellm.yaml", "models.json", "comfy.Dockerfile", ".dockerignore",
     "desktop.py", "continue_tool.py", "speech.py", "speech.compose.yaml", "speech.Dockerfile",
+    "hardware.py", "compose.cuda.yaml",
 )
 CORE = ("llama", "litellm")
 SERVICES = {"open-webui": 1000, "n8n": 480, "comfyui": 1600, "piper": 190, "asr": 3000}
@@ -32,17 +35,11 @@ SERVICE_PORT = {"litellm": "api", "open-webui": "webui", "n8n": "n8n", "comfyui"
                 "piper": "piper", "asr": "asr"}
 MODEL_ALIAS = "ai-station-chat"
 MIB = 1024**2
-CHAT_CONTEXT_PER_SLOT = 2048
-EXTRA_SLOT_MIB = 96
 
 
 def memory_mib():
     with open("/proc/meminfo", encoding="ascii") as handle:
         return int(next(line.split()[1] for line in handle if line.startswith("MemAvailable:"))) // 1024
-
-
-def model_storage_mib(model):
-    return (model["size"] + MIB - 1) // MIB
 
 
 def chat_slots(saved, requested):
@@ -51,8 +48,8 @@ def chat_slots(saved, requested):
 
 def guard_memory(need):
     free = memory_mib()
-    if free < need + 600:
-        raise ValueError(f"This action needs about {need} MiB plus 600 MiB for Linux. There are {free} MiB available. Stop an idle tool and retry.")
+    if free < need + hardware.OS_RESERVE:
+        raise ValueError(f"This action needs about {need} MiB plus {hardware.OS_RESERVE} MiB for Linux. There are {free} MiB available. Stop an idle tool and retry.")
 
 
 def run(args, *, env=None, capture=False):
@@ -60,9 +57,23 @@ def run(args, *, env=None, capture=False):
                           stdout=subprocess.PIPE if capture else None).stdout
 
 
-def config(root, args, catalog):
+def require_local_docker():
+    if os.environ.get("DOCKER_CONTEXT") or not os.environ.get("DOCKER_HOST"):
+        endpoint = run(["docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"],
+                       capture=True).strip()
+    else:
+        endpoint = os.environ["DOCKER_HOST"]
+    if not endpoint.startswith("unix://"):
+        raise ValueError("AI Station requires a local Docker socket for its loopback services and model mounts.")
+
+
+def settings_at(root):
     path = root / "settings.json"
-    saved = json.loads(path.read_text()) if path.is_file() else {}
+    return json.loads(path.read_text()) if path.is_file() else {}
+
+
+def config(root, args, catalog, compute=None):
+    saved = settings_at(root)
     configured = {}
     for port, default in PORTS.items():
         override = getattr(args, f"{port}_port", None)
@@ -71,7 +82,8 @@ def config(root, args, catalog):
         raise ValueError("Choose distinct ports between 1024 and 65535.")
     model_id = args.model or saved.get("model")
     if model_id is None:
-        model_id = (catalog[-1] if memory_mib() >= 5000 else catalog[0])["id"]
+        slots = chat_slots(saved, getattr(args, "chat_slots", None))
+        model_id = hardware.choose_model(catalog, compute or hardware.CPU, memory_mib(), slots)["id"]
     model = next((item for item in catalog if item["id"] == model_id), None)
     if model is None:
         raise ValueError(f"Unknown starter model {model_id}. See `ai-station models`.")
@@ -128,29 +140,40 @@ def locked(root):
 
 
 class Station:
-    def __init__(self, root, model, ports, auth, slots=1):
+    def __init__(self, root, model, ports, auth, slots=1, compute=None):
         self.ports = ports
         self.model = model
         self.key = auth["key"]
-        self.extra_chat_memory = (slots - 1) * EXTRA_SLOT_MIB
-        project = "ai-station-cpu-" + hashlib.sha256(os.fsencode(root)).hexdigest()[:12]
+        self.slots = slots
+        self.compute = compute or hardware.CPU
+        self.cuda = self.compute["backend"] == "cuda"
+        self.model_ram = hardware.inference_memory(model, slots)
+        project_prefix = "ai-station-cpu" if (root / ".ai-station-cpu").exists() else "ai-station"
+        project = project_prefix + "-" + hashlib.sha256(os.fsencode(root)).hexdigest()[:12]
         self.root = root
         self.command = ["docker", "compose", "--project-name", project, "--project-directory", str(root),
                         "--env-file", "/dev/null", "-f", str(root / "compose.yaml")]
         self.env = dict(os.environ, STATION_MODEL=model["filename"], STATION_ALIAS=MODEL_ALIAS,
-                        STATION_COMFY_IMAGE=f"{project}-comfyui:cpu",
+                        STATION_COMFY_IMAGE=f"{project}-comfyui:{self.compute['backend']}",
                         STATION_PIPER_IMAGE=f"{project}-piper:cpu",
-                        STATION_CONTEXT=str(CHAT_CONTEXT_PER_SLOT * slots),
+                        STATION_CONTEXT=str(hardware.CONTEXT_PER_SLOT * slots),
                         STATION_CHAT_SLOTS=str(slots),
                         STATION_THREADS=str(max(1, min(4, len(os.sched_getaffinity(0))))),
                         STATION_KEY=self.key, STATION_WEBUI_SECRET=auth["webui"],
-                        STATION_LLAMA_LIMIT=f"{model_storage_mib(model) + 620 + self.extra_chat_memory}m")
+                        STATION_LLAMA_LIMIT=f"{self.model_ram + (950 if self.cuda else 620)}m",
+                        STATION_GPU_LAYERS="999" if self.cuda else "0",
+                        STATION_CUDA_IMAGE=hardware.CUDA_IMAGE,
+                        STATION_CUDA_DEVICE=self.compute.get("device", ""))
         self.env.update({f"STATION_{name.upper()}_PORT": str(port) for name, port in ports.items()})
 
     def compose(self, *args, capture=False):
+        overlays = []
+        if self.cuda:
+            overlays.extend(("-f", str(self.root / "compose.cuda.yaml")))
         speech = self.root / "speech.compose.yaml"
-        overlay = ["-f", str(speech)] if speech.is_file() else []
-        return run(self.command + overlay + ["--profile", "*", *args], env=self.env, capture=capture)
+        if speech.is_file():
+            overlays.extend(("-f", str(speech)))
+        return run(self.command + overlays + ["--profile", "*", *args], env=self.env, capture=capture)
 
     def active(self):
         return set(self.compose("ps", "--status", "running", "--services", capture=True).split())
@@ -163,9 +186,18 @@ class Station:
         if missing:
             need = sum(SERVICES.get(service, 0) for service in missing)
             if "llama" in missing:
-                need += model_storage_mib(self.model) + 400 + self.extra_chat_memory
+                need += self.model_ram + 400
             if "litellm" in missing:
                 need += 900
+            if self.cuda and missing & {"llama", "comfyui"}:
+                required = hardware.gpu_need(self.model, self.slots) if "llama" in missing else 0
+                if "comfyui" in missing:
+                    required += 2500
+                    need += 1400
+                free = hardware.nvidia_devices().get(self.compute["device"], 0)
+                if free < required:
+                    raise ValueError(f"CUDA startup needs {required} MiB free on the configured GPU; {free} MiB is available. "
+                                     "Stop an idle tool or rerun setup with another backend or model.")
             guard_memory(need)
             for service in sorted(missing & SERVICE_PORT.keys()):
                 port = self.ports[SERVICE_PORT[service]]
@@ -263,7 +295,10 @@ class Station:
                 guard_memory(1400)
             image = self.env[f"STATION_{'COMFY' if tool == 'comfyui' else 'PIPER'}_IMAGE"]
             dockerfile = "comfy.Dockerfile" if tool == "comfyui" else "speech.Dockerfile"
-            run(["docker", "build", "--tag", image, "--file", str(self.root / dockerfile), str(self.root)])
+            builder = ["docker", "build", "--tag", image, "--file", str(self.root / dockerfile)]
+            if tool == "comfyui" and self.cuda:
+                builder += ["--build-arg", "TORCH_INDEX=https://download.pytorch.org/whl/cu128"]
+            run([*builder, str(self.root)])
         else:
             if tool == "asr":
                 import speech
@@ -295,43 +330,58 @@ def execute(args):
             print(f'{item["id"]}\t{item["size"] // MIB} MiB')
         return
     if args.action == "plan":
-        saved, model, tools, ports = config(root, args, catalog)
+        saved = settings_at(root)
+        compute = (hardware.select(args.backend or "auto", probe=False)
+                   if args.backend or not saved else saved.get("compute", hardware.CPU))
+        saved, model, tools, ports = config(root, args, catalog, compute)
         slots = chat_slots(saved, args.chat_slots)
-        print(json.dumps({"directory": str(root), "mode": "cpu", "available_ram_mib": memory_mib(),
-                          "model": model["id"], "weights_mib": model_storage_mib(model),
-                          "core_memory_budget_mib": model_storage_mib(model) + 1900 + (slots - 1) * EXTRA_SLOT_MIB,
-                          "chat_slots": slots,
-                          "tools": tools, "ports": ports}, indent=2))
+        print(json.dumps({"directory": str(root), "backend": compute, "available_ram_mib": memory_mib(),
+                          "model": model["id"], "weights_mib": hardware.weights_mib(model),
+                          "core_memory_budget_mib": hardware.inference_memory(model, slots) + 1900,
+                          "chat_slots": slots, "tools": tools, "ports": ports}, indent=2))
         return
 
+    require_local_docker()
     if args.action == "install":
         root.mkdir(parents=True, exist_ok=True)
         run(["docker", "compose", "version", "--short"])
         run(["docker", "info", "--format", "{{.ServerVersion}}"])
     elif not (root / "settings.json").is_file():
-        raise ValueError(f"No CPU installation at {root}. Run install first.")
+        raise ValueError(f"No AI Station installation at {root}. Run install first.")
     with locked(root):
         saved, model, tools, ports = config(root, args, catalog)
         slots = chat_slots(saved, args.chat_slots)
         auth_path = root / "credentials.json"
         auth = json.loads(auth_path.read_text()) if auth_path.exists() else {}
+        compute = saved.get("compute", hardware.CPU)
         if args.action == "install":
-            marker = root / ".ai-station-cpu"
+            marker = root / ".ai-station"
             if not marker.exists() and not saved:
                 if any(entry.name != ".lock" for entry in root.iterdir()):
                     raise ValueError("Choose an empty installation directory.")
                 marker.touch()
-            settings = {"model": model["id"], "tools": tools, "ports": ports, "chat_slots": slots}
+            if args.backend or not saved:
+                allowed = hardware.select(args.backend or "auto", probe=True)
+                _, model, tools, ports = config(root, args, catalog, allowed)
+                if allowed["backend"] == "cuda" and allowed["free_mib"] < hardware.gpu_need(model, slots):
+                    if args.backend == "cuda":
+                        raise ValueError("The selected model and context do not fit in the CUDA device's free memory.")
+                    print("The selected model exceeds available CUDA memory. Using CPU inference.", flush=True)
+                    allowed = hardware.CPU
+                compute = {key: value for key, value in allowed.items() if key != "free_mib"}
+            settings = {"model": model["id"], "tools": tools, "ports": ports, "chat_slots": slots, "compute": compute}
             port_changed = any(value != ports[key] for key, value in saved.get("ports", {}).items())
-            if saved and (saved["model"] != model["id"] or port_changed or chat_slots(saved, None) != slots):
-                if Station(root, model, ports, auth, slots).active():
-                    raise ValueError("Stop AI Station before changing its model, ports, or chat slots.")
+            old_compute = saved.get("compute", hardware.CPU)
+            if saved and (saved["model"] != model["id"] or port_changed or chat_slots(saved, None) != slots
+                          or compute != old_compute):
+                if Station(root, model, ports, auth, slots, old_compute).active():
+                    raise ValueError("Stop AI Station before changing its model, ports, chat slots, or backend.")
             if not auth:
                 auth = {"key": "sk-" + secrets.token_hex(24), "webui": secrets.token_hex(32)}
                 record(auth_path, auth)
-            station = Station(root, model, ports, auth, slots)
+            station = Station(root, model, ports, auth, slots, compute)
             if not saved or not set(CORE).issubset(station.active()):
-                guard_memory(model_storage_mib(model) + 1300 + station.extra_chat_memory)
+                guard_memory(station.model_ram + 1300)
             (root / "models").mkdir(exist_ok=True)
             for name in FILES:
                 source, target = SOURCE / name, root / name
@@ -348,14 +398,14 @@ def execute(args):
                 station.install_tool(tool)
                 settings["tools"] = sorted(set(settings["tools"]) | {tool})
                 record(root / "settings.json", settings)
-            print(f"Installed. Run {root / 'ai-station'} status or verify.")
+            print(f"AI Station installed. Inference backend: {compute['backend']}. Run {root / 'ai-station'} status or verify.")
             return
 
-        if args.model or args.chat_slots is not None or any(getattr(args, f"{port}_port") is not None for port in PORTS):
-            raise ValueError("Model, port, and chat-slot options are available on install and plan.")
+        if args.backend or args.model or args.chat_slots is not None or any(getattr(args, f"{port}_port") is not None for port in PORTS):
+            raise ValueError("Backend, model, port, and chat-slot options are available on install and plan.")
         if set(args.tool) - set(saved.get("tools", [])):
             raise ValueError("Select this tool during installation before using it.")
-        station = Station(root, model, ports, auth, slots)
+        station = Station(root, model, ports, auth, slots, compute)
         if args.action == "launch":
             station.launch(args.tool, args.folder)
         elif set(args.tool) & DESKTOP_TOOLS.keys():
@@ -380,11 +430,18 @@ def execute(args):
 
 
 def main():
-    default = (SOURCE if (SOURCE / "settings.json").is_file() else
-               Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local/share"))) / "ai-station-cpu")
+    base = Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local/share")))
+    default = base / "ai-station"
+    legacy = base / "ai-station-cpu"
+    if (SOURCE / "settings.json").is_file():
+        default = SOURCE
+    elif not (default / "settings.json").exists() and (legacy / "settings.json").is_file():
+        default = legacy
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("plan", "install", "start", "stop", "restart", "status", "verify", "models", "launch"))
     parser.add_argument("--prefix", type=Path, default=default, help="Installation directory.")
+    parser.add_argument("--backend", choices=("auto", "cpu", "cuda"),
+                        help="Inference backend; setup detects CUDA when possible.")
     parser.add_argument("--model", help="Starter model ID. See models.")
     parser.add_argument("--chat-slots", type=int, choices=range(1, 5), help="Simultaneous chat requests for the selected model.")
     parser.add_argument("--tool", action="append", choices=TOOLS, default=[], help="Select an optional tool. Repeat as needed.")

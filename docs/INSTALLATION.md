@@ -1,5 +1,8 @@
 # Installation Guide
 
+For the Windows desktop and Linux workstation installers, see the
+[workstation installation guide](../install/README.md).
+
 AI Station installs the application into `/opt/ai-station` and stores models,
 caches, and backups under `/srv/ai-station`. The remaining operator decision
 is which local model fits the available GPU.
@@ -92,7 +95,7 @@ PowerShell, then start AI Station again.
 
 ## Verify the release install pack
 
-Use the install pack attached to the [latest published release](https://github.com/Ramtin-Karbaschi/ai-station/releases/latest).
+Use the install pack attached to the [managed deployment release](https://github.com/Ramtin-Karbaschi/ai-station/releases/tag/v2026.12.04).
 At this writing, the latest tag is `v2026.12.04`. Copy the exact tag shown on
 that page into the commands below, then download both the ZIP and its adjacent
 `SHA256SUMS` from that same tag. Do not fetch each file through a separate

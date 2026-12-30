@@ -16,7 +16,7 @@ services:
   asr:
     image: ghcr.io/ggml-org/llama.cpp@sha256:78a923e719db95803ffc5d1ab7f2c34e75eaebf12aad0d22e4eeb2ecc6d1c97c
     profiles: [speech]
-    command: ["--model", "/models/asr/qwen3-asr-1.7b-q8_0.gguf", "--mmproj", "/models/asr/mmproj-qwen3-asr-1.7b-q8_0.gguf", "--alias", "ai-station-asr", "--host", "0.0.0.0", "--port", "18096", "--n-gpu-layers", "0", "--ctx-size", "2048", "--parallel", "1", "--threads", "2"]
+    command: ["--model", "/models/asr/qwen3-asr-1.7b-q8_0.gguf", "--mmproj", "/models/asr/mmproj-qwen3-asr-1.7b-q8_0.gguf", "--alias", "ai-station-asr", "--host", "0.0.0.0", "--port", "18096", "--n-gpu-layers", "0", "--ctx-size", "2048", "--parallel", "1", "--threads", "2", "--cors-origins", "localhost", "--no-cors-credentials"]
     volumes:
       - ./models/asr:/models/asr:ro
     mem_limit: 3200m

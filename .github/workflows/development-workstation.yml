@@ -2,7 +2,7 @@ name: Development workstation packages
 
 on:
   push:
-    branches: [development]
+    branches: [development, stage]
 
 permissions:
   contents: read
@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - name: Test Linux CPU setup
+      - name: Test Linux setup
         run: |
           bash -n install/linux/install-ai-station.sh
           python3 -m unittest discover -s tests -p 'test_linux_*.py'
@@ -20,14 +20,14 @@ jobs:
       - name: Build Linux package
         run: |
           mkdir -p dist/linux
-          git archive --format=tar.gz --prefix=ai-station-linux-cpu/ \
-            --output=dist/linux/AIStation-Linux-CPU.tar.gz HEAD LICENSE install/README.md install/linux
+          git archive --format=tar.gz --prefix=ai-station-linux/ \
+            --output=dist/linux/AIStation-Linux.tar.gz HEAD LICENSE install/README.md install/linux
           cd dist/linux
-          sha256sum AIStation-Linux-CPU.tar.gz > AIStation-Linux-CPU.tar.gz.sha256
+          sha256sum AIStation-Linux.tar.gz > AIStation-Linux.tar.gz.sha256
       - name: Upload Linux package
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: AIStation-Linux-CPU
+          name: AIStation-Linux
           path: dist/linux/
           if-no-files-found: error
 
