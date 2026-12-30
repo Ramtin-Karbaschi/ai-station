@@ -47,6 +47,11 @@ if [[ -n "$PACK_REF" ]]; then
   grep -Fq "else { \"$PACK_REF\" }" "$STAGE/install/windows/Install-AIStation.ps1"
   printf '%s\n' "$PACK_REF" > "$STAGE/RELEASE_REF"
 fi
+mkdir -p "$STAGE/install/linux/cpu"
+for file in ai-station compose.yaml litellm.yaml models.json comfy.Dockerfile .dockerignore \
+  desktop.py continue_tool.py speech.py speech.compose.yaml speech.Dockerfile; do
+  cp -a "$ROOT/install/linux/cpu/$file" "$STAGE/install/linux/cpu/"
+done
 chmod +x "$STAGE/install/linux/install-ai-station.sh"
 cp -a "$ROOT/AI Station/AI Station.cmd" "$ROOT/AI Station/AI Station Manager.cmd" \
   "$ROOT/AI Station/README.md" "$STAGE/AI Station/"
