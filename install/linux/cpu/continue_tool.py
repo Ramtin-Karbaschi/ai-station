@@ -202,15 +202,16 @@ def launch(prefix: Path, *, folder: Path | None) -> None:
     log_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     log = log_dir / "vscode-continue.log"
     # The Electron binary starts the UI. The bin/code shim is for the extension CLI.
-    if code == vscode_path(prefix):
-        command[0] = str(code.parent.parent / "code")
+    actual_binary = code.resolve().parent.parent / "code"
+    if actual_binary.is_file():
+        command[0] = str(actual_binary)
     with log.open("ab") as output:
         log.chmod(0o600)
         process = subprocess.Popen(command, env=dict(os.environ, **client_env(prefix)),
                                    stdin=subprocess.DEVNULL, stdout=output,
                                    stderr=subprocess.STDOUT, start_new_session=True)
     try:
-        if process.wait(timeout=3):
+        if process.wait(timeout=8):
             raise ValueError(f"VS Code failed to start. See {log}. For sandbox errors, install the official system package.")
     except subprocess.TimeoutExpired:
         pass

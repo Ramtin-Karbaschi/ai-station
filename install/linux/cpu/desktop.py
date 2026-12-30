@@ -67,6 +67,12 @@ def gateway_key(root):
     return key
 
 
+def supports_berd():
+    # The pinned upstream Linux build contains AVX2 instructions.
+    cpuinfo = Path("/proc/cpuinfo").read_text(encoding="ascii")
+    return any(line.startswith("flags") and "avx2" in line.split() for line in cpuinfo.splitlines())
+
+
 def configure_berd(root, package):
     gateway_key(root)
     port = settings_port(root, "api", 4000)
@@ -160,8 +166,11 @@ def install(root, product):
             if not (unpacked / binary).is_file():
                 raise ValueError(f"Expected executable is missing from {filename}.")
             unpacked.rename(package)
+    package.chmod(0o700)
     if product == "berd":
         configure_berd(root, package)
+        if not supports_berd():
+            print(f"Berd {tag} is configured, but this CPU lacks the AVX2 needed by its Linux build.")
     else:
         configure_tether(root)
     print(f"Installed and configured {product} {tag}.")
@@ -177,6 +186,8 @@ def launch(root, product):
     env = os.environ.copy()
     arguments = []
     if product == "berd":
+        if not supports_berd():
+            raise ValueError(f"Berd {PRODUCTS[product][1]} for Linux requires AVX2. This CPU does not support AVX2.")
         configure_berd(root, package)
         env.update(GOOSE_PATH_ROOT=str(root / "desktop" / "berd-goose"),
                    XDG_CONFIG_HOME=str(root / "desktop" / "berd-config"),
@@ -199,8 +210,9 @@ def launch(root, product):
                                    env=env, stdin=subprocess.DEVNULL, stdout=output,
                                    stderr=subprocess.STDOUT, start_new_session=True)
     try:
-        if process.wait(timeout=3):
-            raise ValueError(f"{product} could not start. See {log}. For sandbox errors, install the official system package.")
+        if process.wait(timeout=8):
+            hint = " For sandbox errors, install the official Tether system package." if product == "tether" else ""
+            raise ValueError(f"{product} could not start. See {log}.{hint}")
     except subprocess.TimeoutExpired:
         pass
 

@@ -43,6 +43,7 @@ jobs:
             & $shell -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "tests/test_windows_$check.ps1"
             if ($LASTEXITCODE -ne 0) { throw "Windows fixture failed: $check" }
           }
+          python -m unittest discover -s tests -p 'test_windows_*contract.py'
       - name: Install Inno Setup
         shell: pwsh
         run: choco install innosetup --no-progress --yes

@@ -169,8 +169,8 @@ selected chat model, subject to the host memory check.
 `--tool vscode-continue` launch their respective clients in a Linux desktop
 session. Give VS Code an optional workspace with `--folder`. Setup
 installs the Continue extension and configures it and Berd to address the
-local gateway. Berd and Tether use the pinned Debian x64 packages and
-require `dpkg-deb` and the vendor's desktop dependencies. If the
+local gateway. Berd and Tether use the pinned Debian x64 packages. The pinned Berd build
+requires CPU support for AVX2. Both packages require `dpkg-deb` and the vendor's desktop dependencies. If the
 distribution blocks the bundled Electron sandbox, use the matching
 official system package for Tether or VS Code, then launch it from AI
 Station. Launch diagnostics are in the setup directory under
