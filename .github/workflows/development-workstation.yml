@@ -18,12 +18,7 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_linux_*.py'
           python3 -m unittest discover -s tests -p test_continue_tool.py
       - name: Build Linux package
-        run: |
-          mkdir -p dist/linux
-          git archive --format=tar.gz --prefix=ai-station-linux/ \
-            --output=dist/linux/AIStation-Linux.tar.gz HEAD LICENSE VERSION install/README.md install/linux
-          cd dist/linux
-          sha256sum AIStation-Linux.tar.gz > AIStation-Linux.tar.gz.sha256
+        run: bash scripts/build-linux-workstation.sh
       - name: Upload Linux package
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -39,11 +34,11 @@ jobs:
         shell: pwsh
         run: |
           $shell = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
-          foreach ($check in @('native_entry', 'native_plan', 'native_packages', 'native_port_validation', 'setup_service_transition', 'update_rollback')) {
+          foreach ($check in @('native_entry', 'native_plan', 'native_packages', 'native_port_validation', 'setup_service_transition', 'update_rollback', 'update_notice')) {
             & $shell -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "tests/test_windows_$check.ps1"
             if ($LASTEXITCODE -ne 0) { throw "Windows fixture failed: $check" }
           }
-          python -m unittest discover -s tests -p 'test_windows_*contract.py'
+          python -m unittest discover -s tests -p 'test_windows_*.py'
       - name: Install Inno Setup
         shell: pwsh
         run: choco install innosetup --no-progress --yes

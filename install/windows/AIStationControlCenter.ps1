@@ -26,13 +26,17 @@ $ErrorActionPreference = 'Stop'
 if (!$InstallRoot) { $InstallRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot) }
 $InstallRoot = [IO.Path]::GetFullPath($InstallRoot)
 if ($InstallRoot -match '^(?i)\\\\wsl(?:\.localhost|\$)\\') { throw 'Choose a Windows install root; WSL paths are not supported by the native control center.' }
-if (!$AppVersion) {
-    $versionPath = Join-Path $InstallRoot 'VERSION'
-    if (!(Test-Path -LiteralPath $versionPath -PathType Leaf)) {
-        $versionPath = Join-Path $PSScriptRoot '../../VERSION'
+# Installed assets and the startup receipt share the version written by Setup.
+$versionPath = Join-Path $InstallRoot 'VERSION'
+if (Test-Path -LiteralPath $versionPath -PathType Leaf) {
+    $installedVersion = (Get-Content -LiteralPath $versionPath -Raw -Encoding UTF8).Trim()
+    if ($installedVersion -notmatch '^\d+\.\d+\.\d+(\.\d+)?$') { throw 'VERSION must contain a numeric product version.' }
+    if ($StartupCheck -and $AppVersion -and [version]$AppVersion -ne [version]$installedVersion) {
+        throw "Expected AI Station $AppVersion but Setup wrote VERSION $installedVersion."
     }
-    $AppVersion = (Get-Content -LiteralPath $versionPath -Raw -Encoding UTF8).Trim()
-    if ($AppVersion -notmatch '^\d+\.\d+\.\d+(\.\d+)?$') { throw 'VERSION must contain a numeric product version.' }
+    $AppVersion = $installedVersion
+} elseif ($StartupCheck -or !$AppVersion) {
+    throw 'The AI Station VERSION file is missing. Run Windows Setup to repair the installation.'
 }
 $stateRoot = Join-Path $InstallRoot 'state/windows'
 $manifestPath = Join-Path $stateRoot 'installed-components.json'
@@ -675,11 +679,18 @@ $aboutButton.Location = [Drawing.Point]::new(12,($sidebar.ClientSize.Height-46))
 $aboutButton.Add_Click({ Show-StationAbout })
 $sidebar.Controls.Add($aboutButton)
 
+$updateButton = New-Button 'Install update' 184 -Primary
+$updateButton.Anchor = 'Bottom,Left'
+$updateButton.Location = [Drawing.Point]::new(12,($sidebar.ClientSize.Height-90))
+$updateButton.Visible = $false
+$sidebar.Controls.Add($updateButton)
+
 function Resize-StationSidebar {
     $width = if ($form.ClientSize.Width -lt 860) { 176 } else { 208 }
     $shell.ColumnStyles[0].Width = $width
     $nav.Width = $width - 24
     $aboutButton.Width = $width - 24
+    $updateButton.Width = $aboutButton.Width
     foreach ($entry in $views) { $entry.Button.Width = $nav.Width }
 }
 $form.Add_SizeChanged({ Resize-StationSidebar })

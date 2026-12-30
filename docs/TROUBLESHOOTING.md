@@ -1,4 +1,7 @@
-# Troubleshooting
+# Managed Compose troubleshooting
+
+For the packaged workstation, use the [Windows troubleshooting guide](../install/windows/README.md#troubleshooting)
+or the [Linux troubleshooting guide](../install/linux/README.md#retry-upgrade-and-troubleshoot).
 
 ## First checks and recovery boundary
 

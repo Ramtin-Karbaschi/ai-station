@@ -185,11 +185,11 @@ def install(root, product):
     reason = unsupported_reason(product)
     if reason:
         print(f"Skipping {product}: {reason}")
-        return
+        return False
     if product == "tether" and system_tether_available():
         configure_tether(root)
         print("Configured the installed Open WebUI Tether system package.")
-        return
+        return True
     repo, tag, filename, digest, binary = PRODUCTS[product]
     package = package_directory(root, product)
     if not (package / binary).is_file():
@@ -223,6 +223,7 @@ def install(root, product):
         if apparmor_restricts_user_namespaces():
             print(f"Tether needs system setup on this host. {tether_sandbox_help(root)}")
     print(f"Installed and configured {product} {tag}.")
+    return True
 
 
 def launch(root, product):

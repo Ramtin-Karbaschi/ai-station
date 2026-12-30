@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from argparse import Namespace
+from contextlib import redirect_stdout
 import hashlib
 import importlib.machinery
 import importlib.util
+from io import StringIO
 import json
 from pathlib import Path
 import subprocess
@@ -10,7 +13,7 @@ import sys
 import tempfile
 import types
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -212,6 +215,56 @@ class LinuxWorkstationFixtureTests(unittest.TestCase):
              patch.object(self.cpu, "run", return_value="ssh://host.example"):
             with self.assertRaisesRegex(ValueError, "local Docker socket"):
                 self.cpu.require_local_docker()
+
+
+    def test_retry_keeps_requested_tools_and_only_marks_completed_tools_installed(self):
+        cli = self.cpu
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            model = self.catalog[0]["id"]
+            args = Namespace(action="install", prefix=root, backend=None, model=model,
+                             chat_slots=None, tool=["berd", "n8n"])
+            station = Mock()
+            station.model_ram = 440
+            station.active.return_value = set()
+            station.install_tool.side_effect = [False, RuntimeError("download interrupted")]
+            with patch.multiple(cli, Station=Mock(return_value=station), run=Mock(),
+                                guard_memory=Mock(), transfer_model=Mock(), require_local_docker=Mock()), \
+                 patch.object(cli.hardware, "select", return_value=cli.hardware.CPU):
+                with self.assertRaisesRegex(RuntimeError, "download interrupted"):
+                    cli.execute(args)
+                interrupted = cli.settings_at(root)
+                self.assertEqual(interrupted["tools"], [])
+                self.assertEqual(interrupted["requested_tools"], ["berd", "n8n"])
+                args.tool = []
+                station.install_tool.side_effect = [False, True]
+                cli.execute(args)
+            recovered = cli.settings_at(root)
+            self.assertEqual(recovered["requested_tools"], ["berd", "n8n"])
+            self.assertEqual(recovered["tools"], ["n8n"])
+
+            # The installed command can read its guide without Docker or the source tree.
+            output = StringIO()
+            args.action = "guide"
+            with patch.object(cli, "SOURCE", root), redirect_stdout(output):
+                cli.execute(args)
+            self.assertIn("## Read the guide offline", output.getvalue())
+            self.assertIn("## Retry, upgrade, and troubleshoot", output.getvalue())
+
+    def test_repair_reconciles_running_core_without_requiring_new_free_memory(self):
+        cli = self.cpu
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch.object(cli.os, "sched_getaffinity", return_value={0}, create=True):
+                station = cli.Station(root, self.catalog[0], cli.PORTS,
+                                      {"key": "fixture-key", "webui": "fixture-webui"})
+            with patch.object(station, "active", return_value=set(cli.CORE)), \
+                 patch.object(station, "compose") as compose, patch.object(station, "ready") as ready, \
+                 patch.object(cli, "guard_memory") as guard:
+                station.start(cli.CORE, reconcile=True)
+                compose.assert_called_once_with("up", "-d", "--no-build", *cli.CORE)
+                guard.assert_not_called()
+                ready.assert_called_once_with(cli.CORE)
 
 
 if __name__ == "__main__":

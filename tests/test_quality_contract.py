@@ -2,11 +2,19 @@
 from __future__ import annotations
 
 import os
+import re
 import unittest
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+
+VENDOR_EDITOR_REFERENCE = re.compile(
+    r"\bcursor(?:\.(?:com|sh|exe)|-(?:agent|cli))\b"
+    r"|(?<![\w$.])\bCursor\s+(?:AI|IDE|editor)\b"
+    r"|^\s*(?:exec\s+|&\s+)?(?-i:cursor)(?=[ \t]*(?:$|[-./~'\"]))",
+    re.IGNORECASE,
+)
 
 
 class QualityGateContractTests(unittest.TestCase):
@@ -158,41 +166,46 @@ class QualityGateContractTests(unittest.TestCase):
             (ROOT / "docs/adr/ADR-010-opencode-compaction-task-loss-fix.md").exists()
         )
 
-    def test_github_metadata_is_untracked(self) -> None:
+    def test_only_approved_github_workflows_are_tracked(self) -> None:
         import subprocess
 
+        approved = {
+            ".github/workflows/development-workstation.yml",
+            ".github/workflows/windows-release.yml",
+        }
         tracked = subprocess.check_output(
             ["git", "ls-files", ".github"], cwd=ROOT, text=True
-        )
+        ).splitlines()
+        self.assertEqual(set(tracked), approved)
         gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
-        self.assertEqual(tracked.strip(), "")
-        self.assertNotIn("!.github/", gitignore)
-        self.assertNotIn("!.github/**", gitignore)
+        exceptions = {
+            line[1:].lstrip("/")
+            for line in gitignore.splitlines()
+            if line.startswith("!") and line[1:].lstrip("/").startswith(".github/")
+        }
+        self.assertEqual(exceptions, approved | {".github/", ".github/workflows/"})
+
+    def test_vendor_reference_pattern_distinguishes_normal_cursor_names(self) -> None:
+        for normal in ("$button.Cursor = 'Hand'", "Cursor = Cursors.Hand;", "cursor = row[0]", "$nextCursor", "'cursor='", "Search cursor is too long."):
+            self.assertIsNone(VENDOR_EDITOR_REFERENCE.search(normal), normal)
+        for vendor in ("https://cursor.com/download", "Cursor editor", "exec cursor .", "cursor-agent chat"):
+            self.assertIsNotNone(VENDOR_EDITOR_REFERENCE.search(vendor), vendor)
 
     def test_tracked_files_do_not_name_vendor_editor(self) -> None:
         import subprocess
 
-        needle = bytes.fromhex("637572736f72").decode("ascii")
-        listed = subprocess.check_output(
-            ["git", "ls-files", "-z"], cwd=ROOT
-        )
-        for raw in listed.split(b"\0"):
-            if not raw:
-                continue
+        listed = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT)
+        for raw in filter(None, listed.split(b"\0")):
             relative = raw.decode("utf-8")
             path = ROOT / relative
-            if relative == ".gitignore" or not path.is_file():
+            if relative == ".gitignore" or path == Path(__file__).resolve() or not path.is_file():
                 continue
             try:
                 text = path.read_text(encoding="utf-8")
             except UnicodeDecodeError:
                 continue
             for line_number, line in enumerate(text.splitlines(), start=1):
-                self.assertNotIn(
-                    needle,
-                    line.lower(),
-                    f"{relative}:{line_number}",
-                )
+                self.assertIsNone(VENDOR_EDITOR_REFERENCE.search(line), f"{relative}:{line_number}")
 
     def test_python_helpers_derive_the_project_root(self) -> None:
         helpers = (

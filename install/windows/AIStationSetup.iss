@@ -66,11 +66,11 @@ Type: files; Name: "{app}\scripts\quality_eval.py"
 Type: files; Name: "{app}\quality\fixtures.json"
 
 [Icons]
-Name: "{group}\AI Station"; Filename: "{app}\install\windows\AIStationLauncher.exe"; Parameters: "-InstallRoot ""{app}"" -AppVersion ""{#SetupVersion}"""; WorkingDir: "{app}"; IconFilename: "{app}\install\windows\AIStation.ico"; AppUserModelID: "AIStation.ControlCenter"
-Name: "{userdesktop}\AI Station"; Filename: "{app}\install\windows\AIStationLauncher.exe"; Parameters: "-InstallRoot ""{app}"" -AppVersion ""{#SetupVersion}"""; WorkingDir: "{app}"; IconFilename: "{app}\install\windows\AIStation.ico"; AppUserModelID: "AIStation.ControlCenter"; Check: WantsDesktopShortcut
+Name: "{group}\AI Station"; Filename: "{app}\install\windows\AIStationLauncher.exe"; Parameters: "-InstallRoot ""{app}"""; WorkingDir: "{app}"; IconFilename: "{app}\install\windows\AIStation.ico"; AppUserModelID: "AIStation.ControlCenter"
+Name: "{userdesktop}\AI Station"; Filename: "{app}\install\windows\AIStationLauncher.exe"; Parameters: "-InstallRoot ""{app}"""; WorkingDir: "{app}"; IconFilename: "{app}\install\windows\AIStation.ico"; AppUserModelID: "AIStation.ControlCenter"; Check: WantsDesktopShortcut
 
 [Run]
-Filename: "{app}\install\windows\AIStationLauncher.exe"; Parameters: "-InstallRoot ""{app}"" -AppVersion ""{#SetupVersion}"""; WorkingDir: "{app}"; Description: "Open AI Station"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\install\windows\AIStationLauncher.exe"; Parameters: "-InstallRoot ""{app}"""; WorkingDir: "{app}"; Description: "Open AI Station"; Flags: nowait postinstall skipifsilent
 
 [Code]
 var

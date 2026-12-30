@@ -1,5 +1,7 @@
 import json
 import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -19,27 +21,25 @@ class WindowsModelManagerTests(unittest.TestCase):
             self.assertGreater(model["size"], 0)
             self.assertIn("/", model["source"])
 
+    @unittest.skipUnless(sys.platform == "win32", "requires the native Windows model manager")
     def test_list_and_plan_are_json_and_do_not_download(self):
-        script = str(SCRIPT)
-        listed = subprocess.run(
-            ["pwsh", "-NoProfile", "-File", script, "-InstallRoot", r"D:\AI Station", "-Action", "List"],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-        payload = json.loads(listed.stdout)
-        self.assertTrue(payload["ok"])
-        model_id = payload["models"][0]["id"]
-        planned = subprocess.run(
-            ["pwsh", "-NoProfile", "-File", script, "-InstallRoot", r"D:\AI Station", "-Action", "Plan", "-ModelId", model_id],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-        plan = json.loads(planned.stdout)
-        self.assertTrue(plan["ok"])
-        self.assertIn(f"/resolve/{plan['revision']}/", plan["url"])
-        self.assertFalse(Path(plan["path"]).exists())
+        with tempfile.TemporaryDirectory(prefix="AI Station Model Plan ") as directory:
+            root = Path(directory)
+            command = ["pwsh", "-NoProfile", "-File", str(SCRIPT), "-InstallRoot", str(root)]
+            listed = subprocess.run(
+                [*command, "-Action", "List"], check=True, capture_output=True, text=True,
+            )
+            payload = json.loads(listed.stdout)
+            self.assertTrue(payload["ok"])
+            model_id = payload["models"][0]["id"]
+            planned = subprocess.run(
+                [*command, "-Action", "Plan", "-ModelId", model_id],
+                check=True, capture_output=True, text=True,
+            )
+            plan = json.loads(planned.stdout)
+            self.assertTrue(plan["ok"])
+            self.assertIn(f"/resolve/{plan['revision']}/", plan["url"])
+            self.assertFalse(Path(plan["path"]).exists())
 
 
 if __name__ == "__main__":

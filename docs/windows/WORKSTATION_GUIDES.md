@@ -10,7 +10,7 @@ AI Station is designed for worldwide use. Use any language supported by the mode
 
 1. Open **AI Station** from the Start menu or the optional desktop shortcut.
 2. In **Tools**, open an app or check its local endpoint. The top status opens a list of managed Windows services and shows how many endpoints answered their health checks.
-3. In **Models**, choose a compatible file to download. To switch chat models, choose **Activate**, then **Restart core** from the same page.
+3. In **Models**, choose a compatible file to download. To switch chat models, choose **Use as chat model**, then follow the prompt to restart Core.
 4. In **Ports**, choose **Save profile** to keep a preset or **Apply changes** to write the new configuration. Then choose **Restart affected** and reconnect clients to the new address.
 
 ### Coordinate a Continue team
@@ -26,10 +26,73 @@ whether to add a desktop shortcut. Pick Everyday use, AI development and
 programming, or Custom selection. Setup requires an internet connection to
 download the required engines and selected tools.
 
-Open **About** and choose **Check for updates** to check for a newer stable
-AI Station application release published on GitHub. If a release is available,
-the app downloads, verifies, and starts the verified installer. The update keeps your
-installed tools, configuration, and local models.
+## Update AI Station
+
+1. When the sidebar shows **Install vX.Y.Z**, click it to start downloading
+   and installing the stable release. If you are running a model download
+   or changing an installed tool, let that operation finish first.
+2. Keep AI Station open during the download and verification. The installer
+   checks the release file and its version, closes AI Station for installation,
+   and reopens it when setup finishes. Installed tools, settings, models and
+   local accounts stay in place.
+3. To check manually, open **About → Check for updates**. If a version is
+   available, choose **Download and update**.
+
+While AI Station is open, the automatic check waits for Windows to report an
+internet connection. A successful check is reused for 24 hours. The check
+requests release information only. The installer is downloaded when you
+choose to update.
+
+If a check fails, reconnect to the internet or try **Check again** in About.
+If installation fails, AI Station shows the error after reopening and
+attempts to restore its previous application files and shortcuts. Keep
+your installation directory and settings intact when retrying.
+
+## Manage tools and services
+
+1. In **Tools**, find the card and read its status. **Install** provisions
+   an optional tool; **Repair** retries an incomplete installation.
+2. Use **Open app** or **Start and open** to launch the tool through AI
+   Station. This gives managed clients the current gateway settings.
+3. Use the card's three-dot menu to view available actions and remove an
+   optional tool. Review the confirmation before removing anything.
+   Export data you want to keep from that tool first.
+4. Use the top bar to start, restart or stop managed services. Confirm
+   that tools have finished writing files or running workflows first.
+   ComfyUI starts on demand. The service status menu distinguishes
+   running Windows tasks from healthy HTTP endpoints.
+
+## Download and choose models
+
+1. Open **Models → Find a fit** and choose the workload. Check what fits
+   with the free memory available right now. If the recommendation is
+   too large, close an idle workload, choose a smaller model, or use a
+   smaller context. A recommendation is an estimate until the file loads.
+2. In **Browse**, search or filter the catalog. Choose a model, read the
+   compatible files and sizes, then select **Download file**. Reserve
+   room for the complete file and any companion weights.
+3. In **Installed**, select the downloaded model and open **File details**
+   to check its role and path. Choose **Use as chat model** for a supported
+   chat model. After Core is ready, refresh the model list in your client.
+4. To free space, switch away from the model, remove it from serving if
+   needed, and choose **Remove local files**. Review the file names before
+   confirming. A model that is active or protected cannot be removed here.
+
+If a chat request is refused for insufficient memory, start with one smaller
+chat model and one request at a time. Raise model size, context and concurrent
+slots one at a time and recheck the reported fit.
+
+## Ports and profiles
+
+1. Open **Ports** and select a saved profile. To create a preset from the
+   current values, choose **New**, enter a name, and set the desired ports.
+2. Choose **Save profile** to store a preset. Choose **Apply changes**
+   when you want services to use those values, then **Restart affected**.
+3. Open the tool from **Tools** again. If Tether points to the old address,
+   edit its connection using the new Open WebUI endpoint displayed in
+   **Ports**. Relaunch externally opened clients after a gateway change.
+4. If a port is already in use, choose a free one rather than stopping an
+   unrelated application. The n8n broker also needs the next port.
 
 ## Core path
 
@@ -293,3 +356,58 @@ OCR, integrated RAG and SearXNG are not bundled by this installer.
 Reference ComfyUI media testing uses NVIDIA RTX.
 CPU mode starts ComfyUI on hosts without supported NVIDIA acceleration, with
 model-specific memory and runtime requirements.
+
+## Media workflows
+
+1. Open **ComfyUI (Web)** or the AI Station ComfyUI desktop client from
+   **Tools**. Both launch the same local engine.
+2. Load a workflow and review its required files in **Workflow Overview**.
+   If a model is missing, download the exact file for the workflow and
+   refresh the model list. An alternative must match the expected model
+   role and data type. Put diffusion models, text encoders, and VAEs in
+   their matching model folders.
+3. Test one small image first. Use a low resolution on limited hardware
+   and increase it after a successful run. Check memory, disk space, and
+   model requirements before running a video or audio workflow.
+4. If a workflow stops at a loader, read the failing node and requested
+   file name. Compare it with the file selected in the node before retrying.
+
+## Speech and voice
+
+1. Install **Speech to text** and **Piper voice** from **Tools** if you did
+   not select them in Setup. Wait until the downloads finish and the cards
+   report ready.
+2. Open **Speech to text**, select a short audio file and transcribe it.
+   If it fails, try a locally playable file with clear speech and check
+   the speech-recognition service status.
+3. In a client configured for Piper, select an installed English or Persian
+   voice and listen to one short sentence. If there is silence, check the
+   client output device and confirm Piper and its supporting files are ready.
+
+## Developer and media tools
+
+- **Berd.** Launch it from Tools to refresh the AI Station provider and its
+  credentials. Start a new local chat. If an older chat returns HTTP 401,
+  reopen Berd from Tools and try a new chat with the managed local provider.
+- **VS Code + Continue.** Launch through Tools, open Continue, and choose
+  a local model. Ask it to explain a small open file. If no model appears,
+  start Core, then use **Repair Continue connection** on the tool card.
+- **PyTorch + PEFT.** Open its isolated Python environment from Tools. Run
+  `import torch, peft` to verify both packages. Keep training outputs separate
+  from model weights and start with a small sample.
+- **FFmpeg.** Check the installed tool from Tools. Use its executable for
+  conversions in media workflows. If the workflow reports FFmpeg missing,
+  install it in Tools, then relaunch ComfyUI.
+
+## Recover and report an issue
+
+1. Reproduce the issue with the smallest useful input. Record the AI Station
+   version from **About**, the tool, and the first error.
+2. From the service status menu, use **Copy service status**. If setup or
+   service startup failed, review `state/windows/post-setup.log` under the
+   installation directory for the first relevant error.
+3. Keep a protected backup of local settings, model files, chats and workflows
+   before repairing or moving an installation. Avoid deleting the install
+   directory while diagnosing a failed update.
+4. Remove credentials, tokens, private paths and personal content from log
+   excerpts before filing an issue in the [AI Station issue tracker](https://github.com/Ramtin-Karbaschi/ai-station/issues).

@@ -1,13 +1,14 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('Prepare', 'Apply')]
+    [ValidateSet('Check', 'Prepare', 'Apply')]
     [string]$Action,
     [Parameter(Mandatory = $true)]
     [string]$InstallRoot,
     [Parameter(Mandatory = $true)]
     [ValidatePattern('^\d+\.\d+\.\d+(\.\d+)?$')]
     [string]$CurrentVersion,
+    [switch]$UseCache,
     [int]$ParentPid,
     [string]$SetupPath,
     [string]$ReleaseVersion,
@@ -18,7 +19,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $repo = 'Ramtin-Karbaschi/ai-station'
-$apiReleases = "https://api.github.com/repos/$repo/releases?per_page=20"
+$latestReleaseApi = "https://api.github.com/repos/$repo/releases/latest"
 $assetName = 'AIStation-Setup.exe'
 $maxSetupBytes = 500MB
 $downloadTimeoutSeconds = 180
@@ -41,16 +42,15 @@ function Fail-Json {
     exit 1
 }
 
-function Save-ApplyResult {
-    param([string]$ResultJson, [string]$UpdatesPath)
-    [IO.Directory]::CreateDirectory($UpdatesPath) | Out-Null
-    $tempResult = Join-Path $UpdatesPath ("result.$([guid]::NewGuid().ToString('N')).tmp")
-    $destination = Join-Path $UpdatesPath 'result.json'
+function Save-UpdateJson {
+    param([string]$Json, [string]$Destination)
+    Assert-NotReparse $Destination
+    $temp = "$Destination.$([guid]::NewGuid().ToString('N')).tmp"
     try {
-        [IO.File]::WriteAllText($tempResult, $ResultJson + [Environment]::NewLine, [Text.UTF8Encoding]::new($false))
-        if ([IO.File]::Exists($destination)) { [IO.File]::Replace($tempResult,$destination,[NullString]::Value) }
-        else { [IO.File]::Move($tempResult,$destination) }
-    } finally { [IO.File]::Delete($tempResult) }
+        [IO.File]::WriteAllText($temp, $Json + [Environment]::NewLine, [Text.UTF8Encoding]::new($false))
+        if ([IO.File]::Exists($Destination)) { [IO.File]::Replace($temp,$Destination,[NullString]::Value) }
+        else { [IO.File]::Move($temp,$Destination) }
+    } finally { [IO.File]::Delete($temp) }
 }
 
 function Get-FullPath {
@@ -90,14 +90,78 @@ function Test-Installer {
     return $actualHash
 }
 
-function Get-SecureJson {
-    param([string]$Uri)
-    $parsed = [Uri]$Uri
-    if ($parsed.Scheme -ne 'https' -or $parsed.Host -ne 'api.github.com' -or $parsed.AbsolutePath -ne '/repos/Ramtin-Karbaschi/ai-station/releases') {
-        throw 'Rejected non-canonical GitHub release API URL.'
-    }
+function Get-PublishedRelease {
+    param([string]$ETag)
     $headers = @{ Accept = 'application/vnd.github+json' }
-    Invoke-RestMethod -UseBasicParsing -Method Get -Uri $parsed.AbsoluteUri -Headers $headers -UserAgent 'AI-Station-Windows-Updater' -MaximumRedirection 0 -TimeoutSec 30
+    if ($ETag) { $headers['If-None-Match'] = $ETag }
+    try {
+        $response = Invoke-WebRequest -UseBasicParsing -Uri $latestReleaseApi -Headers $headers -UserAgent 'AI-Station-Windows-Updater' -MaximumRedirection 0 -TimeoutSec 15
+        if ($ETag -and [int]$response.StatusCode -eq 304) { return @{ Unchanged = $true } }
+        if ([int]$response.StatusCode -ne 200) { throw 'Unexpected release API response.' }
+        return @{ Release = ($response.Content | ConvertFrom-Json); ETag = [string]($response.Headers['ETag'] | Select-Object -First 1) }
+    } catch {
+        if ($ETag -and [int]$_.Exception.Response.StatusCode -eq 304) { return @{ Unchanged = $true } }
+        throw 'The release check could not reach GitHub. Check the internet connection and try again.'
+    }
+}
+
+function Get-WindowsReleaseAsset {
+    param($Release)
+    if (!$Release -or $Release.draft -or $Release.prerelease -or
+        $Release.tag_name -notmatch '^v?(\d+\.\d+\.\d+(\.\d+)?)$') { return }
+    $version = $Matches[1]
+    $asset = $Release.assets | Where-Object { $_.name -ceq $assetName } | Select-Object -First 1
+    $assetUrl = "https://github.com/$repo/releases/download/$($Release.tag_name)/$assetName"
+    if (!$asset -or $asset.state -ne 'uploaded' -or $asset.size -le 0 -or $asset.size -gt $maxSetupBytes -or
+        $asset.digest -notmatch '^sha256:[0-9a-fA-F]{64}$' -or $asset.browser_download_url -cne $assetUrl) { return }
+    [pscustomobject]@{ Version = $version; Asset = $asset }
+}
+
+function Get-UpdateNotice {
+    param([string]$NoticePath)
+    $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    $saved = $null
+    Assert-NotReparse $NoticePath
+    if ([IO.File]::Exists($NoticePath) -and [IO.FileInfo]::new($NoticePath).Length -lt 4096) {
+        try {
+            $saved = Get-Content -LiteralPath $NoticePath -Raw -Encoding UTF8 | ConvertFrom-Json
+            $checkedAt = 0L
+            if (![long]::TryParse([string]$saved.checkedAt,[ref]$checkedAt) -or $checkedAt -le 0 -or
+                $saved.installedVersion -ne $CurrentVersion -or $saved.status -notin @('current','available','unavailable') -or
+                $saved.version -notmatch '^\d+\.\d+\.\d+(\.\d+)?$' -or $checkedAt -gt $now) { $saved = $null }
+        } catch { $saved = $null }
+    }
+    if ($UseCache -and $saved -and ($now - [long]$saved.checkedAt) -lt 86400) { return $saved }
+
+    $etag = ''
+    if ($saved.etag -match '^(W/)?"[^\x00-\x20"]{1,200}"$') { $etag = $saved.etag }
+    $reply = Get-PublishedRelease $etag
+    if ($reply.Unchanged) {
+        $saved.checkedAt = $now
+        return $saved
+    }
+
+    $candidate = Get-WindowsReleaseAsset $reply.Release
+    $notice = [pscustomobject]@{
+        ok = $true
+        checkedAt = $now
+        installedVersion = $CurrentVersion
+        etag = $reply.ETag
+        status = 'unavailable'
+        version = $CurrentVersion
+        message = 'No verified Windows installer is available on the stable release.'
+    }
+    if ($candidate) {
+        if ((Convert-Version $candidate.Version) -gt (Convert-Version $CurrentVersion)) {
+            $notice.status = 'available'
+            $notice.version = $candidate.Version
+            $notice.message = "AI Station $($candidate.Version) is available to download and install."
+        } else {
+            $notice.status = 'current'
+            $notice.message = 'No newer stable Windows release is available.'
+        }
+    }
+    return $notice
 }
 
 function Test-AssetUri {
@@ -119,6 +183,7 @@ function Get-ManagedRollbackRoots {
         'config/model-manifest.json',
         'scripts/windows_native_voice.py',
         'docs/windows/WORKSTATION_GUIDES.md',
+        'VERSION',
         'LICENSE'
     )
 }
@@ -325,31 +390,31 @@ try {
         throw 'Invalid updater lock file.'
     }
 
+    if ($Action -eq 'Check') {
+        # Serialize checks so simultaneous windows can reuse the same cache.
+        $noticeLockPath = Join-Path $updates 'notice.lock'
+        Assert-NotReparse $noticeLockPath
+        $checkLock = [IO.File]::Open($noticeLockPath,'OpenOrCreate','ReadWrite','None')
+        try {
+            $noticePath = Join-Path $updates 'notice.json'
+            $notice = Get-UpdateNotice $noticePath
+            $json = $notice | ConvertTo-Json -Compress
+            Save-UpdateJson $json $noticePath
+            Write-Output $json
+        } finally { $checkLock.Dispose() }
+        exit 0
+    }
+
     if ($Action -eq 'Prepare') {
-        $current = Convert-Version $CurrentVersion
-        $releases = @(Get-SecureJson $apiReleases)
-        $candidate = $null
-        $publishedWindows = $false
-        foreach ($release in $releases) {
-            if ($release.draft -or $release.prerelease) { continue }
-            if (!$release.tag_name -or $release.tag_name -notmatch '^v?(\d+\.\d+\.\d+(\.\d+)?)$') { continue }
-            $version = $Matches[1]
-            $asset = @($release.assets | Where-Object { $_.name -eq $assetName }) | Select-Object -First 1
-            $assetUrl = "https://github.com/$repo/releases/download/$($release.tag_name)/$assetName"
-            if (!$asset -or $asset.state -ne 'uploaded' -or $asset.size -le 0 -or $asset.size -gt $maxSetupBytes -or
-                $asset.digest -notmatch '^sha256:[0-9a-fA-F]{64}$' -or $asset.browser_download_url -ine $assetUrl) { continue }
-            $publishedWindows = $true
-            if ((Convert-Version $version) -le $current) { continue }
-            if (!$candidate -or (Convert-Version $version) -gt (Convert-Version $candidate.Version)) {
-                $candidate = [pscustomobject]@{ Version = $version; Asset = $asset }
-            }
-        }
+        # Refresh release metadata before downloading. The notice cache never authorizes an install.
+        $reply = Get-PublishedRelease
+        $candidate = Get-WindowsReleaseAsset $reply.Release
         if (!$candidate) {
-            if ($publishedWindows) {
-                Write-Output (Write-Result $true 'current' $CurrentVersion '' '' 'No newer stable Windows release is available.')
-            } else {
-                Write-Output (Write-Result $true 'unavailable' $CurrentVersion '' '' 'GitHub does not currently have a verified Windows installer for AI Station.')
-            }
+            Write-Output (Write-Result $true 'unavailable' $CurrentVersion '' '' 'No verified Windows installer is available on the stable release.')
+            exit 0
+        }
+        if ((Convert-Version $candidate.Version) -le (Convert-Version $CurrentVersion)) {
+            Write-Output (Write-Result $true 'current' $CurrentVersion '' '' 'No newer stable Windows release is available.')
             exit 0
         }
         $expectedHash = $candidate.Asset.digest.Substring(7).ToLowerInvariant()
@@ -383,26 +448,26 @@ try {
     $canReopen = !$parent -or $parent.WaitForExit(30000)
     if (!$canReopen) { throw 'Close AI Station and check again to install the update.' }
     $applyLock = [IO.File]::Open($lockPath, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
-        [void](Test-Installer $SetupPath $ReleaseVersion $Sha256)
-        $rollbackPath = New-RollbackSnapshot $InstallRoot $updates
-        $shortcut = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'AI Station.lnk'
-        $arguments = @('/AISTATIONUPDATE=1','/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/NOCLOSEAPPLICATIONS',('/DIR="' + $InstallRoot.TrimEnd('\') + '"'))
-        if (Test-Path -LiteralPath $shortcut -PathType Leaf) {
-            try {
-                $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
-                $launcher = Join-Path (Split-Path -Parent $control) 'AIStationLauncher.exe'
-                if ($link.TargetPath -ieq $launcher -or $link.Arguments.IndexOf($control,[StringComparison]::OrdinalIgnoreCase) -ge 0) {
-                    $arguments += '/DESKTOPSHORTCUT=1'
-                }
-            } catch {}
-        }
-        $process = Start-Process -FilePath $SetupPath -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
-        if ($process.ExitCode -ne 0) { throw "Windows Setup exited with code $($process.ExitCode)." }
-        Test-InstalledStartup $InstallRoot $ReleaseVersion
-        $launchVersion = $ReleaseVersion
-        $result = Write-Result $true 'applied' $ReleaseVersion $SetupPath $Sha256.ToLowerInvariant() "Updated AI Station to $ReleaseVersion."
-        Save-ApplyResult $result $updates
-        Write-Output $result
+    [void](Test-Installer $SetupPath $ReleaseVersion $Sha256)
+    $rollbackPath = New-RollbackSnapshot $InstallRoot $updates
+    $shortcut = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'AI Station.lnk'
+    $arguments = @('/AISTATIONUPDATE=1','/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/NOCLOSEAPPLICATIONS',('/DIR="' + $InstallRoot.TrimEnd('\') + '"'))
+    if (Test-Path -LiteralPath $shortcut -PathType Leaf) {
+        try {
+            $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
+            $launcher = Join-Path (Split-Path -Parent $control) 'AIStationLauncher.exe'
+            if ($link.TargetPath -ieq $launcher -or $link.Arguments.IndexOf($control,[StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                $arguments += '/DESKTOPSHORTCUT=1'
+            }
+        } catch {}
+    }
+    $process = Start-Process -FilePath $SetupPath -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
+    if ($process.ExitCode -ne 0) { throw "Windows Setup exited with code $($process.ExitCode)." }
+    Test-InstalledStartup $InstallRoot $ReleaseVersion
+    $launchVersion = $ReleaseVersion
+    $result = Write-Result $true 'applied' $ReleaseVersion $SetupPath $Sha256.ToLowerInvariant() "Updated AI Station to $ReleaseVersion."
+    Save-UpdateJson $result (Join-Path $updates 'result.json')
+    Write-Output $result
 } catch {
     if ($Action -eq 'Apply') {
         $rollbackMessage = ''
@@ -411,7 +476,7 @@ try {
             catch { $rollbackMessage = " Rollback also failed: $($_.Exception.Message)" }
         }
         $failure = Write-Result $false 'failed' $ReleaseVersion '' '' (("Update could not be installed. " + $_.Exception.Message) + $rollbackMessage)
-        if ($canReopen) { try { Save-ApplyResult $failure $updates } catch {} }
+        if ($canReopen) { try { Save-UpdateJson $failure (Join-Path $updates 'result.json') } catch {} }
         Write-Output $failure
         exit 1
     }

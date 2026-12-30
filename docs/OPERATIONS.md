@@ -1,4 +1,7 @@
-# Operations Guide
+# Managed Compose operations
+
+For the packaged workstation, see [Windows operation](../install/windows/README.md#first-use-and-daily-operation)
+or [Linux operation](../install/linux/README.md#start-stop-and-change-settings).
 
 Run operational commands from:
 

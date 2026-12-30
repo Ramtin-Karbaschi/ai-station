@@ -51,7 +51,7 @@ if (( offline_config )); then
         exit 2
     fi
     env_file=.env.example
-    compose=(env -u COMPOSE_FILE -u COMPOSE_PROJECT_NAME docker compose --env-file "$env_file" --profile '*')
+    compose=(env COMPOSE_PROFILES='*' "$ROOT/scripts/compose-ai-station.sh" --offline-config)
     compose_flags=(--no-env-resolution)
 fi
 
@@ -84,7 +84,7 @@ fi
 python3 - \
     "$ROOT" \
     "$COMPOSE_JSON" \
-    "$MANIFEST_FILE" <<'PY'
+    "$MANIFEST_FILE" "$offline_config" <<'PY'
 from __future__ import annotations
 
 import json
@@ -104,6 +104,7 @@ manifest = json.loads(
 
 services: dict[str, dict[str, Any]] = config.get("services", {})
 errors: list[str] = []
+offline_config = sys.argv[4] == "1"
 
 
 def run(args: list[str]) -> subprocess.CompletedProcess[str]:
@@ -210,7 +211,7 @@ for service_name, lock_data in manifest["services"].items():
                     f"{service_name}: locked image is unavailable locally"
                 )
 
-        container_id = active_container(service_name)
+        container_id = None if offline_config else active_container(service_name)
 
         if container_id:
             image_id = container_image_id(container_id)
@@ -246,7 +247,7 @@ for service_name, lock_data in manifest["services"].items():
 
         image = lock_data.get("required_local_image")
 
-        if not image or not image_exists(image):
+        if not image or (not offline_config and not image_exists(image)):
             errors.append(
                 f"{service_name}: required local image is missing"
             )

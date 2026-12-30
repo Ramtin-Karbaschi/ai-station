@@ -42,6 +42,11 @@ def version_file():
     return installed if installed.is_file() else SOURCE.parents[2] / "VERSION"
 
 
+def guide_file():
+    installed = SOURCE / "WORKSTATION_GUIDE.md"
+    return installed if installed.is_file() else SOURCE.parent / "README.md"
+
+
 def memory_mib():
     with open("/proc/meminfo", encoding="ascii") as handle:
         return int(next(line.split()[1] for line in handle if line.startswith("MemAvailable:"))) // 1024
@@ -92,7 +97,7 @@ def config(root, args, catalog, compute=None):
     model = next((item for item in catalog if item["id"] == model_id), None)
     if model is None:
         raise ValueError(f"Unknown starter model {model_id}. See `ai-station models`.")
-    selected = set(saved.get("tools", [])) | set(args.tool)
+    selected = set(saved.get("requested_tools", saved.get("tools", []))) | set(args.tool)
     if "tether" in selected:
         selected.add("open-webui")
     tools = sorted(selected)
@@ -183,7 +188,7 @@ class Station:
     def active(self):
         return set(self.compose("ps", "--status", "running", "--services", capture=True).split())
 
-    def start(self, services):
+    def start(self, services, *, reconcile=False):
         if "open-webui" in services:
             services = (*CORE, *services)
         desired = tuple(dict.fromkeys(services))
@@ -213,6 +218,7 @@ class Station:
                         sock.bind(("127.0.0.1", port))
                     except OSError as exc:
                         raise ValueError(f"Port {port} is already in use for {service}.") from exc
+        if missing or reconcile:
             self.compose("up", "-d", "--no-build", *desired)
         self.ready(desired)
 
@@ -290,7 +296,7 @@ class Station:
             continue_tool.install(self.root, install_vscode=True)
         elif tool in DESKTOP_TOOLS:
             import desktop
-            desktop.install(self.root, tool)
+            return desktop.install(self.root, tool)
         elif tool in ("comfyui", "piper"):
             if tool == "piper":
                 import speech
@@ -308,6 +314,7 @@ class Station:
                 import speech
                 speech.prepare_assets(self.root, tool)
             self.compose("pull", "--policy", "missing", tool)
+        return True
 
     def launch(self, tools, folder):
         if len(tools) != 1 or tools[0] not in DESKTOP_TOOLS:
@@ -332,6 +339,10 @@ class Station:
 
 
 def execute(args):
+    if args.action == "guide":
+        print(guide_file().read_text(encoding="utf-8"), end="")
+        return
+
     root = args.prefix.expanduser().resolve()
     catalog = json.loads((SOURCE / "models.json").read_text())
     if args.action == "models":
@@ -347,10 +358,13 @@ def execute(args):
         import desktop
         unavailable = {tool: reason for tool in tools if tool in ("berd", "tether")
                        and (reason := desktop.unsupported_reason(tool))}
+        installed = set(saved.get("tools", [])) - set(unavailable)
+        pending = set(tools) - installed - set(unavailable)
         print(json.dumps({"directory": str(root), "backend": compute, "available_ram_mib": memory_mib(),
                           "model": model["id"], "weights_mib": hardware.weights_mib(model),
                           "core_memory_budget_mib": hardware.inference_memory(model, slots) + 1900,
-                          "chat_slots": slots, "tools": tools, "unavailable_tools": unavailable,
+                          "chat_slots": slots, "tools": tools, "installed_tools": sorted(installed),
+                          "pending_tools": sorted(pending), "unavailable_tools": unavailable,
                           "ports": ports}, indent=2))
         return
 
@@ -382,7 +396,9 @@ def execute(args):
                     print("The selected model exceeds available CUDA memory. Using CPU inference.", flush=True)
                     allowed = hardware.CPU
                 compute = {key: value for key, value in allowed.items() if key != "free_mib"}
-            settings = {"model": model["id"], "tools": tools, "ports": ports, "chat_slots": slots, "compute": compute}
+            installed = set(saved.get("tools", [])) & set(tools)
+            settings = {"model": model["id"], "tools": sorted(installed), "requested_tools": tools,
+                        "ports": ports, "chat_slots": slots, "compute": compute}
             port_changed = any(value != ports[key] for key, value in saved.get("ports", {}).items())
             old_compute = saved.get("compute", hardware.CPU)
             if saved and (saved["model"] != model["id"] or port_changed or chat_slots(saved, None) != slots
@@ -401,34 +417,49 @@ def execute(args):
                 if source != target:
                     shutil.copyfile(source, target)
                     target.chmod(0o755 if name == "ai-station" else 0o644)
+            guide_path = root / "WORKSTATION_GUIDE.md"
+            if guide_file() != guide_path:
+                shutil.copyfile(guide_file(), guide_path)
             version_path = root / "VERSION"
             if version_file() != version_path:
                 shutil.copyfile(version_file(), version_path)
                 version_path.chmod(0o644)
+            # Keep the last working runtime settings until the new core can be
+            # started. Persist the requested tools so a plain retry resumes them.
+            intent = {**saved, "requested_tools": tools} if saved else settings
+            record(root / "settings.json", intent)
             transfer_model(root, model)
             station.compose("config", "--quiet")
             station.compose("pull", "--policy", "missing", *CORE)
-            settings["tools"] = sorted(set(saved.get("tools", [])) & set(tools))
             record(root / "settings.json", settings)
-            station.start(CORE)
+            station.start(CORE, reconcile=True)
             for tool in tools:
-                station.install_tool(tool)
-                settings["tools"] = sorted(set(settings["tools"]) | {tool})
+                if station.install_tool(tool):
+                    installed.add(tool)
+                else:
+                    installed.discard(tool)
+                settings["tools"] = sorted(installed)
                 record(root / "settings.json", settings)
             print(f"AI Station installed. Inference backend: {compute['backend']}. Run {root / 'ai-station'} status or verify.")
             return
 
         if args.backend or args.model or args.chat_slots is not None or any(getattr(args, f"{port}_port") is not None for port in PORTS):
             raise ValueError("Backend, model, port, and chat-slot options are available on install and plan.")
-        if set(args.tool) - set(saved.get("tools", [])):
-            raise ValueError("Select this tool during installation before using it.")
+        missing_tools = set(args.tool) - set(saved.get("tools", []))
+        if missing_tools:
+            if len(missing_tools) == 1 and args.action == "launch":
+                import desktop
+                tool = next(iter(missing_tools))
+                if tool in ("berd", "tether") and (reason := desktop.unsupported_reason(tool)):
+                    raise ValueError(reason)
+            raise ValueError("Rerun setup to install the requested tool before using it.")
         station = Station(root, model, ports, auth, slots, compute)
         if args.action == "launch":
             station.launch(args.tool, args.folder)
         elif set(args.tool) & DESKTOP_TOOLS.keys():
             raise ValueError("Use launch for a desktop application.")
         elif args.action == "start":
-            station.start(tuple(args.tool) or CORE)
+            station.start(tuple(args.tool) or CORE, reconcile=True)
         elif args.action == "stop":
             station.compose("stop", *args.tool)
         elif args.action == "restart":
@@ -457,7 +488,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", action="version",
                         version=f"AI Station {version_file().read_text(encoding='ascii').strip()}")
-    parser.add_argument("action", choices=("plan", "install", "start", "stop", "restart", "status", "verify", "models", "launch"))
+    parser.add_argument("action", choices=("plan", "install", "start", "stop", "restart", "status", "verify", "models", "launch", "guide"),
+                        help="Use guide to read the bundled installation and recovery instructions.")
     parser.add_argument("--prefix", type=Path, default=default, help="Installation directory.")
     parser.add_argument("--backend", choices=("auto", "cpu", "cuda"),
                         help="Inference backend; setup detects CUDA when possible.")

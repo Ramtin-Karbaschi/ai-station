@@ -17,6 +17,8 @@ fi
 BASE_ENV_FILE=".env"
 if (( OFFLINE_CONFIG )); then
   BASE_ENV_FILE=".env.example"
+  # Compose may still load service env files while serializing JSON.
+  export AI_STATION_MODELS_ENV_FILE=/dev/null
   if [[ ! -r "$BASE_ENV_FILE" ]]; then
     echo "ERROR: offline Compose validation requires a readable $BASE_ENV_FILE." >&2
     exit 2

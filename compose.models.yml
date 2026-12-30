@@ -20,7 +20,7 @@ x-llama-common: &llama-common
             device_ids: ["${AI_STATION_GPU_DEVICE_ID:-0}"]
             capabilities: [gpu]
   env_file:
-    - .env.models
+    - "${AI_STATION_MODELS_ENV_FILE:-.env.models}"
   volumes:
     - ${MODELS_DIR:-/srv/ai-station/models}:/models:ro
   networks:
@@ -31,7 +31,7 @@ x-llama-cpu-common: &llama-cpu-common
   image: ghcr.io/ggml-org/llama.cpp:server-cuda
   restart: unless-stopped
   env_file:
-    - .env.models
+    - "${AI_STATION_MODELS_ENV_FILE:-.env.models}"
   environment:
     CUDA_VISIBLE_DEVICES: ""
   volumes:

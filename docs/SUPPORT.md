@@ -5,16 +5,22 @@ acceptance evidence for each tested configuration.
 
 ## Supported deployment boundary
 
-The documented target is Ubuntu-class Linux or Windows 11 with Ubuntu on
-WSL2, Docker Compose v2, and an NVIDIA GPU for the full model experience.
-Native Windows without WSL2, public internet exposure, and multi-node
-deployment are outside the supported scope. CPU-only use is limited to the
-fallbacks described in [MODELS.md](MODELS.md).
+| Deployment | Supported boundary | Acceptance evidence |
+| --- | --- | --- |
+| Native Windows workstation | Windows x64 build 19041 or newer and a serviced OS | Windows 10 22H2 installation on Lenovo and Windows setup contract checks. Windows 11 physical acceptance is pending. |
+| Linux workstation | Linux x86_64, Python 3.11 or newer, and local Docker Compose v2 | Fresh installation, upgrade, authenticated chat, ASR, a ComfyUI image graph, and Tether and Continue launch on HP Ubuntu. |
+| Linux CUDA backend | A compatible NVIDIA GPU, driver, and Container Toolkit | Pinned image and rendered Compose configuration checked. Physical Linux CUDA acceptance is pending. |
+| Managed Compose deployment | Ubuntu-class Linux or Ubuntu under WSL2 with Docker Compose and NVIDIA for the full model profile | See the dated managed-deployment verification evidence. |
 
-Install and host prerequisites: [INSTALLATION.md](INSTALLATION.md).
-Application integration: [PLATFORM.md](PLATFORM.md).
-Operational recovery: [TROUBLESHOOTING.md](TROUBLESHOOTING.md) and
-[the disaster-recovery procedure](ops/DISASTER_RECOVERY.md).
+AI Station is a local workstation. Its service ports bind to loopback.
+Desktop tools can have additional requirements. For example, the pinned
+Berd Linux build requires AVX2. Regional availability, user accounts, and
+hardware capacity can affect optional tools.
+
+- [Windows installation, operation, and recovery](../install/windows/README.md)
+- [Linux installation, operation, and recovery](../install/linux/README.md)
+- [Managed deployment installation](INSTALLATION.md) and
+  [managed operations](OPERATIONS.md)
 
 ## Read feature status precisely
 

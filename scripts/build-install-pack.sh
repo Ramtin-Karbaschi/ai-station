@@ -39,6 +39,8 @@ mkdir -p "$STAGE/install/windows" "$STAGE/install/linux" "$STAGE/AI Station"
 
 cp -a "$ROOT/VERSION" "$STAGE/"
 cp -a "$ROOT/install/README.md" "$STAGE/install/"
+cp -a "$ROOT/install/windows/README.md" "$STAGE/install/windows/"
+cp -a "$ROOT/install/linux/README.md" "$STAGE/install/linux/"
 cp -a "$ROOT/install/windows/Install-AIStation.ps1" "$STAGE/install/windows/"
 cp -a "$ROOT/install/linux/install-ai-station.sh" "$STAGE/install/linux/"
 if [[ -n "$PACK_REF" ]]; then

@@ -37,6 +37,9 @@ python3 -m venv .venvs/gateway
 every host. See [Support and verification scope](docs/SUPPORT.md) before
 describing a feature as verified.
 
+For workstation-only CLI and installer checks and repeatable package builds,
+see the [workstation release guide](docs/WORKSTATION_RELEASE.md).
+
 ## Git workflow
 
 Maintainers promote changes through these branches:

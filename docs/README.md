@@ -9,8 +9,11 @@ Use this page to find the public technical and operational documentation.
 | Check the supported boundary and verification scope | [SUPPORT.md](SUPPORT.md) |
 | Understand component boundaries and request flows | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Integrate an application with LiteLLM | [PLATFORM.md](PLATFORM.md) |
-| Install or upgrade | [INSTALLATION.md](INSTALLATION.md) |
-| Operate or recover the platform | [OPERATIONS.md](OPERATIONS.md) |
+| Install, operate, or troubleshoot the Windows workstation | [Windows guide](../install/windows/README.md) |
+| Install, operate, or troubleshoot the Linux workstation | [Linux guide](../install/linux/README.md) |
+| Build, validate, and stage workstation releases | [Workstation release guide](WORKSTATION_RELEASE.md) |
+| Install or upgrade the managed Compose stack | [INSTALLATION.md](INSTALLATION.md) |
+| Operate or recover the managed Compose stack | [OPERATIONS.md](OPERATIONS.md) |
 | Review disaster recovery targets and drills | [DISASTER_RECOVERY.md](ops/DISASTER_RECOVERY.md) |
 | Review chat and document retention | [DATA_GOVERNANCE.md](ops/DATA_GOVERNANCE.md) |
 | Review architecture decisions | [ADR index](adr/README.md) |
