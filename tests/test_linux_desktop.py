@@ -60,6 +60,7 @@ class LinuxDesktopContractTests(unittest.TestCase):
         executable.touch()
         with patch.object(desktop, "SYSTEM_TETHER", executable), \
              patch.object(desktop, "system_tether_available", return_value=True), \
+             patch.object(desktop.platform, "machine", return_value="x86_64"), \
              patch.dict(desktop.os.environ, {"DISPLAY": ":0"}), \
              patch.object(desktop.subprocess, "Popen") as start:
             start.return_value.wait.return_value = 0
@@ -82,6 +83,17 @@ class LinuxDesktopContractTests(unittest.TestCase):
                 desktop.system_tether_available()
             content.chmod(0o644)
             self.assertTrue(desktop.system_tether_available())
+
+
+    def test_incompatible_berd_install_never_downloads(self):
+        with patch.object(desktop.platform, "machine", return_value="x86_64"), \
+             patch.object(desktop, "supports_berd", return_value=False), \
+             patch.object(desktop.subprocess, "run") as process:
+            desktop.install(self.root, "berd")
+            with self.assertRaisesRegex(ValueError, "requires AVX2"):
+                desktop.launch(self.root, "berd")
+        process.assert_not_called()
+        self.assertEqual(list(self.root.iterdir()), [])
 
 
 if __name__ == "__main__":

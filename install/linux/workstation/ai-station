@@ -308,6 +308,11 @@ class Station:
         if len(tools) != 1 or tools[0] not in DESKTOP_TOOLS:
             raise ValueError("Select exactly one desktop tool to launch.")
         tool = tools[0]
+        if tool in ("berd", "tether"):
+            import desktop
+            reason = desktop.unsupported_reason(tool)
+            if reason:
+                raise ValueError(reason)
         if tool == "tether":
             self.start(("open-webui",))
         else:
@@ -334,10 +339,14 @@ def execute(args):
                    if args.backend or not saved else saved.get("compute", hardware.CPU))
         saved, model, tools, ports = config(root, args, catalog, compute)
         slots = chat_slots(saved, args.chat_slots)
+        import desktop
+        unavailable = {tool: reason for tool in tools if tool in ("berd", "tether")
+                       and (reason := desktop.unsupported_reason(tool))}
         print(json.dumps({"directory": str(root), "backend": compute, "available_ram_mib": memory_mib(),
                           "model": model["id"], "weights_mib": hardware.weights_mib(model),
                           "core_memory_budget_mib": hardware.inference_memory(model, slots) + 1900,
-                          "chat_slots": slots, "tools": tools, "ports": ports}, indent=2))
+                          "chat_slots": slots, "tools": tools, "unavailable_tools": unavailable,
+                          "ports": ports}, indent=2))
         return
 
     require_local_docker()

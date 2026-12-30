@@ -107,6 +107,14 @@ def supports_berd():
     return any(line.startswith("flags") and "avx2" in line.split() for line in cpuinfo.splitlines())
 
 
+def unsupported_reason(product):
+    if platform.machine() != "x86_64":
+        return f"{product} requires an x86-64 Linux host."
+    if product == "berd" and not supports_berd():
+        return f"Berd {PRODUCTS[product][1]} for Linux requires AVX2. This CPU does not support AVX2."
+    return None
+
+
 def configure_berd(root, package):
     gateway_key(root)
     port = settings_port(root, "api", 4000)
@@ -174,8 +182,10 @@ def configure_tether(root):
 
 
 def install(root, product):
-    if platform.machine() != "x86_64":
-        raise ValueError(f"{product} requires an x86-64 Linux host.")
+    reason = unsupported_reason(product)
+    if reason:
+        print(f"Skipping {product}: {reason}")
+        return
     if product == "tether" and system_tether_available():
         configure_tether(root)
         print("Configured the installed Open WebUI Tether system package.")
@@ -190,7 +200,8 @@ def install(root, product):
         if not matches_digest(archive, digest):
             partial = archive.with_suffix(".deb.part")
             subprocess.run(
-                ["curl", "--fail", "--show-error", "--location", "--retry", "3",
+                ["curl", "--fail", "--show-error", "--location", "--proto", "=https",
+                 "--proto-redir", "=https", "--retry", "3",
                  "--retry-delay", "2", "--connect-timeout", "20", "--output", str(partial),
                  f"https://github.com/{repo}/releases/download/{tag}/{filename}"], check=True,
             )
@@ -207,8 +218,6 @@ def install(root, product):
     package.chmod(0o700)
     if product == "berd":
         configure_berd(root, package)
-        if not supports_berd():
-            print(f"Berd {tag} is configured, but this CPU lacks the AVX2 needed by its Linux build.")
     else:
         configure_tether(root)
         if apparmor_restricts_user_namespaces():
@@ -217,6 +226,9 @@ def install(root, product):
 
 
 def launch(root, product):
+    reason = unsupported_reason(product)
+    if reason:
+        raise ValueError(reason)
     if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
         raise ValueError(f"Launch {product} from a Linux desktop session.")
     package = package_directory(root, product)
@@ -228,8 +240,6 @@ def launch(root, product):
     env = os.environ.copy()
     arguments = []
     if product == "berd":
-        if not supports_berd():
-            raise ValueError(f"Berd {PRODUCTS[product][1]} for Linux requires AVX2. This CPU does not support AVX2.")
         configure_berd(root, package)
         env.update(GOOSE_PATH_ROOT=str(root / "desktop" / "berd-goose"),
                    XDG_CONFIG_HOME=str(root / "desktop" / "berd-config"),
