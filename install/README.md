@@ -178,8 +178,11 @@ packages once from your desktop or an authenticated terminal. Use the
 verified `tether_amd64.deb` in your AI Station installation under
 `desktop/downloads/` and the VS Code package from the
 [official Linux setup page](https://code.visualstudio.com/docs/setup/linux).
-Run `sudo apt install` with the full path to each package. Then launch the
-apps through AI Station, which selects the system programs while retaining
+Run `sudo apt install` with the full path to each package. The Tether 0.2.3
+Debian payload includes group- and world-writable files. After installing it,
+run `sudo chmod -R go-w -- '/opt/Open WebUI Tether'` to restrict changes to
+the package owner. Then launch the apps through AI Station, which selects
+the system programs while retaining
 the existing AI Station profiles and Continue configuration. Launch
 diagnostics are under `desktop/logs/` in the installation directory.
 

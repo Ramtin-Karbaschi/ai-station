@@ -59,6 +59,7 @@ class LinuxDesktopContractTests(unittest.TestCase):
         executable.parent.mkdir()
         executable.touch()
         with patch.object(desktop, "SYSTEM_TETHER", executable), \
+             patch.object(desktop, "system_tether_available", return_value=True), \
              patch.dict(desktop.os.environ, {"DISPLAY": ":0"}), \
              patch.object(desktop.subprocess, "Popen") as start:
             start.return_value.wait.return_value = 0
@@ -67,6 +68,20 @@ class LinuxDesktopContractTests(unittest.TestCase):
         self.assertEqual(arguments[0], str(executable))
         self.assertIn("desktop", arguments[1])
         self.assertFalse(desktop.package_directory(self.root, "tether").exists())
+
+
+    @unittest.skipUnless(desktop.os.name == "posix", "requires POSIX file modes")
+    def test_tether_blocks_writable_system_package(self):
+        executable = self.root / "tether"
+        executable.touch(mode=0o755)
+        content = self.root / "app.asar"
+        content.touch()
+        content.chmod(0o666)
+        with patch.object(desktop, "SYSTEM_TETHER", executable):
+            with self.assertRaisesRegex(ValueError, "writable by other users"):
+                desktop.system_tether_available()
+            content.chmod(0o644)
+            self.assertTrue(desktop.system_tether_available())
 
 
 if __name__ == "__main__":

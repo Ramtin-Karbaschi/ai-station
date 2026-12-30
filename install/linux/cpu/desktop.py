@@ -40,7 +40,28 @@ def apparmor_restricts_user_namespaces():
 def tether_sandbox_help(root):
     archive = root / "desktop" / "downloads" / PRODUCTS["tether"][2]
     return ("The official system package configures Chromium and AppArmor. Install as administrator:\n"
-            f"  sudo apt install {shlex.quote(str(archive))}")
+            f"  sudo apt install {shlex.quote(str(archive))}\n"
+            f"  {tether_permissions_command()}")
+
+
+def tether_permissions_command():
+    return f"sudo chmod -R go-w -- {shlex.quote(str(SYSTEM_TETHER.parent))}"
+
+
+def system_tether_available():
+    if not SYSTEM_TETHER.is_file():
+        return False
+    if SYSTEM_TETHER.parent.is_symlink() or SYSTEM_TETHER.is_symlink():
+        raise ValueError(f"Tether's system directory must be installed by the package manager: {SYSTEM_TETHER.parent}")
+    for directory, _, files in os.walk(SYSTEM_TETHER.parent):
+        for path in (Path(directory), *(Path(directory) / file for file in files)):
+            mode = path.lstat().st_mode
+            if (stat.S_ISDIR(mode) or stat.S_ISREG(mode)) and mode & 0o022:
+                raise ValueError(
+                    "The Tether system package contains files writable by other users. "
+                    f"Repair package permissions: {tether_permissions_command()}"
+                )
+    return True
 
 
 def json_write(path, data):
@@ -155,7 +176,7 @@ def configure_tether(root):
 def install(root, product):
     if platform.machine() != "x86_64":
         raise ValueError(f"{product} requires an x86-64 Linux host.")
-    if product == "tether" and SYSTEM_TETHER.is_file():
+    if product == "tether" and system_tether_available():
         configure_tether(root)
         print("Configured the installed Open WebUI Tether system package.")
         return
@@ -200,7 +221,7 @@ def launch(root, product):
         raise ValueError(f"Launch {product} from a Linux desktop session.")
     package = package_directory(root, product)
     executable = package / PRODUCTS[product][-1]
-    if product == "tether" and SYSTEM_TETHER.is_file():
+    if product == "tether" and system_tether_available():
         executable = SYSTEM_TETHER
     if not executable.is_file():
         raise ValueError(f"Install {product} before launching it.")

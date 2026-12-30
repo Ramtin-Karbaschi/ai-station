@@ -47,9 +47,9 @@ or Docker.
 The setup was exercised on Windows 10 22H2 x64 with 16 GB of RAM using
 the CPU inference path. Windows 11 compatibility is awaiting user feedback.
 See the [Windows installation guide](install/README.md#windows-native).
-The development packages include a [Windows installer](https://github.com/Ramtin-Karbaschi/ai-station/releases/download/development-0.1.7.1/AIStation-Setup.exe)
-and a [Linux CPU installer](https://github.com/Ramtin-Karbaschi/ai-station/releases/download/development-0.1.7.1/AIStation-Linux-CPU.tar.gz).
-See the [development prerelease](https://github.com/Ramtin-Karbaschi/ai-station/releases/tag/development-0.1.7.1)
+The development packages include a [Windows installer](https://github.com/Ramtin-Karbaschi/ai-station/releases/download/development-0.1.7.2/AIStation-Setup.exe)
+and a [Linux CPU installer](https://github.com/Ramtin-Karbaschi/ai-station/releases/download/development-0.1.7.2/AIStation-Linux-CPU.tar.gz).
+See the [development prerelease](https://github.com/Ramtin-Karbaschi/ai-station/releases/tag/development-0.1.7.2)
 for SHA-256 files and validation details.
 
 ## Compose deployment
