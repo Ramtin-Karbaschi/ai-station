@@ -71,7 +71,7 @@ class LinuxWorkstationFixtureTests(unittest.TestCase):
     def test_compose_is_cpu_only_and_loopback_bound(self) -> None:
         compose = COMPOSE.read_text(encoding="utf-8")
         self.assertRegex(compose, r"ghcr\.io/ggml-org/llama\.cpp@sha256:[0-9a-f]{64}")
-        self.assertIn('"--n-gpu-layers", "${STATION_GPU_LAYERS:-0}"'.replace("\$","$"), compose)
+        self.assertIn('"--n-gpu-layers", "${STATION_GPU_LAYERS:-0}"', compose)
         self.assertNotIn("gpus:", compose)
         for port in ("API", "WEBUI", "N8N", "COMFY"):
             self.assertIn(f'127.0.0.1:${{STATION_{port}_PORT}}:', compose)
