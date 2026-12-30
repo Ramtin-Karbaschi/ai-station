@@ -17,7 +17,7 @@
 param(
     [string]$InstallRoot,
     [ValidateSet('open-webui')][string]$OpenComponent,
-    [ValidatePattern('^\d+\.\d+\.\d+(\.\d+)?$')][string]$AppVersion = '0.1.7',
+    [ValidatePattern('^\d+\.\d+\.\d+(\.\d+)?$')][string]$AppVersion = '0.1.8',
     [switch]$Preview,
     [switch]$StartupCheck
 )
