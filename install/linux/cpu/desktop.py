@@ -7,6 +7,7 @@ import os
 import platform
 from pathlib import Path
 import re
+import shlex
 import shutil
 import stat
 import subprocess
@@ -28,6 +29,18 @@ PRODUCTS = {
 PROVIDER_ID = "custom_ai_station_local"
 MODEL_ALIAS = "ai-station-chat"
 TETHER_ID = "b9e8d478-f981-43a6-ab59-6c38907f2e55"
+SYSTEM_TETHER = Path("/opt") / "Open WebUI Tether" / "tether"
+
+
+def apparmor_restricts_user_namespaces():
+    policy = Path("/proc/sys/kernel/apparmor_restrict_unprivileged_userns")
+    return policy.is_file() and policy.read_text(encoding="ascii").strip() == "1"
+
+
+def tether_sandbox_help(root):
+    archive = root / "desktop" / "downloads" / PRODUCTS["tether"][2]
+    return ("The official system package configures Chromium and AppArmor. Install as administrator:\n"
+            f"  sudo apt install {shlex.quote(str(archive))}")
 
 
 def json_write(path, data):
@@ -142,6 +155,10 @@ def configure_tether(root):
 def install(root, product):
     if platform.machine() != "x86_64":
         raise ValueError(f"{product} requires an x86-64 Linux host.")
+    if product == "tether" and SYSTEM_TETHER.is_file():
+        configure_tether(root)
+        print("Configured the installed Open WebUI Tether system package.")
+        return
     repo, tag, filename, digest, binary = PRODUCTS[product]
     package = package_directory(root, product)
     if not (package / binary).is_file():
@@ -173,6 +190,8 @@ def install(root, product):
             print(f"Berd {tag} is configured, but this CPU lacks the AVX2 needed by its Linux build.")
     else:
         configure_tether(root)
+        if apparmor_restricts_user_namespaces():
+            print(f"Tether needs system setup on this host. {tether_sandbox_help(root)}")
     print(f"Installed and configured {product} {tag}.")
 
 
@@ -181,6 +200,8 @@ def launch(root, product):
         raise ValueError(f"Launch {product} from a Linux desktop session.")
     package = package_directory(root, product)
     executable = package / PRODUCTS[product][-1]
+    if product == "tether" and SYSTEM_TETHER.is_file():
+        executable = SYSTEM_TETHER
     if not executable.is_file():
         raise ValueError(f"Install {product} before launching it.")
     env = os.environ.copy()
@@ -196,11 +217,6 @@ def launch(root, product):
         config_home, profile = configure_tether(root)
         env["XDG_CONFIG_HOME"] = str(config_home)
         arguments = [f"--user-data-dir={profile}"]
-        # A system package can provide a sandbox on distributions that restrict
-        # user namespaces for private Electron bundles.
-        system = Path("/opt/Open WebUI Tether/tether")
-        if system.is_file():
-            executable = system
     log_dir = root / "desktop" / "logs"
     log_dir.mkdir(mode=0o700, exist_ok=True)
     log = log_dir / f"{product}.log"
@@ -211,7 +227,7 @@ def launch(root, product):
                                    stderr=subprocess.STDOUT, start_new_session=True)
     try:
         if process.wait(timeout=8):
-            hint = " For sandbox errors, install the official Tether system package." if product == "tether" else ""
+            hint = f" {tether_sandbox_help(root)}" if product == "tether" and executable != SYSTEM_TETHER else ""
             raise ValueError(f"{product} could not start. See {log}.{hint}")
     except subprocess.TimeoutExpired:
         pass

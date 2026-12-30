@@ -24,6 +24,15 @@ DEFAULT_API_PORT = 4000
 VSCODE_VERSION = "1.151.1"
 VSCODE_SHA256 = "c1deb877948ed2fc6245ed022871e965c75111387ca7a379006008d5386e8255"
 VSCODE_URL = f"https://update.code.visualstudio.com/{VSCODE_VERSION}/linux-x64/stable"
+VSCODE_LINUX_SETUP_URL = "https://code.visualstudio.com/docs/setup/linux"
+SYSTEM_CODE = Path("/usr/share/code/bin/code")
+
+
+def system_code_path() -> Path | None:
+    if SYSTEM_CODE.is_file():
+        return SYSTEM_CODE
+    code = shutil.which("code")
+    return Path(code) if code else None
 
 
 def run(args: list[str], *, capture: bool = False, env: dict[str, str] | None = None) -> str:
@@ -168,16 +177,18 @@ def install(prefix: Path, *, install_vscode: bool) -> dict[str, str | int]:
     target = paths(prefix)
     target["continue"].mkdir(parents=True, exist_ok=True)
     result = configure(prefix)
-    code = vscode_path(prefix)
-    if install_vscode:
+    system_code = system_code_path()
+    code = system_code or vscode_path(prefix)
+    if install_vscode and system_code is None:
         code = install_vscode_binary(prefix)
-    elif not code.is_file():
-        code = Path(shutil.which("code") or "")
     if not code.is_file():
         raise ValueError("VS Code is not installed in this prefix. Re-run with --install-vscode.")
     target["extensions"].mkdir(parents=True, exist_ok=True)
     run([str(code), "--extensions-dir", str(target["extensions"]), "--user-data-dir", str(target["user_data"]), "--install-extension", extension_spec(), "--force"], env=client_env(prefix))
-    return {**result, "extension": extension_spec(), "vscode": VSCODE_VERSION, "user_data": str(target["user_data"]), "extensions": str(target["extensions"])}
+    package_json = code.resolve().parent.parent / "resources" / "app" / "package.json"
+    version = json.loads(package_json.read_text(encoding="utf-8"))["version"] if package_json.is_file() else VSCODE_VERSION
+    return {**result, "extension": extension_spec(), "vscode": version,
+            "user_data": str(target["user_data"]), "extensions": str(target["extensions"])}
 
 
 def launch(prefix: Path, *, folder: Path | None) -> None:
@@ -185,8 +196,7 @@ def launch(prefix: Path, *, folder: Path | None) -> None:
     if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
         raise ValueError("Launch VS Code from a Linux desktop session.")
     configure(prefix)
-    system_code = shutil.which("code")
-    code = Path(system_code) if system_code else vscode_path(prefix)
+    code = system_code_path() or vscode_path(prefix)
     if not code.is_file():
         raise ValueError("VS Code is not installed in this prefix. Run install --install-vscode first.")
     target["user_data"].mkdir(parents=True, exist_ok=True)
@@ -212,7 +222,7 @@ def launch(prefix: Path, *, folder: Path | None) -> None:
                                    stderr=subprocess.STDOUT, start_new_session=True)
     try:
         if process.wait(timeout=8):
-            raise ValueError(f"VS Code failed to start. See {log}. For sandbox errors, install the official system package.")
+            raise ValueError(f"VS Code failed to start. See {log}. Linux system setup: {VSCODE_LINUX_SETUP_URL}")
     except subprocess.TimeoutExpired:
         pass
 

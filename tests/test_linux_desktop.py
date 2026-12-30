@@ -3,6 +3,7 @@ import importlib.util
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 
 PATH = Path(__file__).resolve().parents[1] / "install/linux/cpu/desktop.py"
 spec = importlib.util.spec_from_file_location("linux_desktop", PATH)
@@ -50,6 +51,22 @@ class LinuxDesktopContractTests(unittest.TestCase):
         self.assertEqual(result["connections"][0]["url"], "http://127.0.0.1:4401")
         self.assertEqual(result["connections"][1], other)
         self.assertEqual(result["selected"], other["id"])
+
+
+    def test_tether_launch_uses_system_package_without_portable_copy(self):
+        (self.root / "settings.json").write_text('{"ports":{"webui":4401}}')
+        executable = self.root / "system" / "tether"
+        executable.parent.mkdir()
+        executable.touch()
+        with patch.object(desktop, "SYSTEM_TETHER", executable), \
+             patch.dict(desktop.os.environ, {"DISPLAY": ":0"}), \
+             patch.object(desktop.subprocess, "Popen") as start:
+            start.return_value.wait.return_value = 0
+            desktop.launch(self.root, "tether")
+        arguments = start.call_args.args[0]
+        self.assertEqual(arguments[0], str(executable))
+        self.assertIn("desktop", arguments[1])
+        self.assertFalse(desktop.package_directory(self.root, "tether").exists())
 
 
 if __name__ == "__main__":

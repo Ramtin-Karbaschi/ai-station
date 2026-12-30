@@ -70,5 +70,19 @@ class ContinueToolTests(unittest.TestCase):
             self.assertEqual(result["extension"], "Continue.continue@2.1.0")
 
 
+    def test_system_code_skips_portable_download(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = self.station(directory)
+            executable = root / "system-code"
+            executable.touch()
+            with patch.object(self.tool, "SYSTEM_CODE", executable), \
+                 patch.object(self.tool, "install_vscode_binary") as portable, \
+                 patch.object(self.tool, "run") as code:
+                result = self.tool.install(root, install_vscode=True)
+            portable.assert_not_called()
+            self.assertEqual(code.call_args.args[0][0], str(executable))
+            self.assertEqual(result["extension"], self.tool.extension_spec())
+
+
 if __name__ == "__main__":
     unittest.main()

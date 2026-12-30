@@ -169,12 +169,19 @@ selected chat model, subject to the host memory check.
 `--tool vscode-continue` launch their respective clients in a Linux desktop
 session. Give VS Code an optional workspace with `--folder`. Setup
 installs the Continue extension and configures it and Berd to address the
-local gateway. Berd and Tether use the pinned Debian x64 packages. The pinned Berd build
-requires CPU support for AVX2. Both packages require `dpkg-deb` and the vendor's desktop dependencies. If the
-distribution blocks the bundled Electron sandbox, use the matching
-official system package for Tether or VS Code, then launch it from AI
-Station. Launch diagnostics are in the setup directory under
-`desktop/logs/`.
+local gateway. Berd and Tether use the pinned Debian x64 packages. The pinned
+Berd build requires AVX2. Both packages require `dpkg-deb` and the vendor's
+desktop dependencies.
+
+On Ubuntu hosts that restrict Electron user namespaces, install the system
+packages once from your desktop or an authenticated terminal. Use the
+verified `tether_amd64.deb` in your AI Station installation under
+`desktop/downloads/` and the VS Code package from the
+[official Linux setup page](https://code.visualstudio.com/docs/setup/linux).
+Run `sudo apt install` with the full path to each package. Then launch the
+apps through AI Station, which selects the system programs while retaining
+the existing AI Station profiles and Continue configuration. Launch
+diagnostics are under `desktop/logs/` in the installation directory.
 
 1. Open WebUI and n8n ask you to create an owner account the first time you
    open their pages. Start the selected service, wait for setup to report
