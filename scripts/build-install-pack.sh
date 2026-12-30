@@ -48,7 +48,7 @@ if [[ -n "$PACK_REF" ]]; then
   printf '%s\n' "$PACK_REF" > "$STAGE/RELEASE_REF"
 fi
 mkdir -p "$STAGE/install/linux/workstation"
-for file in ai-station compose.yaml litellm.yaml models.json comfy.Dockerfile .dockerignore \
+for file in ai-station compose.yaml litellm.yaml models.json comfy.Dockerfile comfy.cuda.Dockerfile .dockerignore \
   desktop.py continue_tool.py speech.py speech.compose.yaml speech.Dockerfile hardware.py compose.cuda.yaml; do
   cp -a "$ROOT/install/linux/workstation/$file" "$STAGE/install/linux/workstation/"
 done

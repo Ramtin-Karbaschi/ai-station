@@ -11,8 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certifi
     && rm /tmp/comfy.tar.gz
 
 WORKDIR /opt/ComfyUI
-ARG TORCH_INDEX=https://download.pytorch.org/whl/cpu
-RUN pip install --no-cache-dir --index-url "$TORCH_INDEX" torch==2.9.1 torchvision==0.24.1 torchaudio==2.9.1 \
+RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.9.1 torchvision==0.24.1 torchaudio==2.9.1 \
     && pip install --no-cache-dir -r requirements.txt \
     && mkdir -p output user \
     && chown -R 1000:1000 /opt/ComfyUI

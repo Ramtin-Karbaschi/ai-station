@@ -22,7 +22,7 @@ import hardware
 
 SOURCE = Path(__file__).resolve().parent
 FILES = (
-    "ai-station", "compose.yaml", "litellm.yaml", "models.json", "comfy.Dockerfile", ".dockerignore",
+    "ai-station", "compose.yaml", "litellm.yaml", "models.json", "comfy.Dockerfile", "comfy.cuda.Dockerfile", ".dockerignore",
     "desktop.py", "continue_tool.py", "speech.py", "speech.compose.yaml", "speech.Dockerfile",
     "hardware.py", "compose.cuda.yaml",
 )
@@ -294,11 +294,10 @@ class Station:
             else:
                 guard_memory(1400)
             image = self.env[f"STATION_{'COMFY' if tool == 'comfyui' else 'PIPER'}_IMAGE"]
-            dockerfile = "comfy.Dockerfile" if tool == "comfyui" else "speech.Dockerfile"
-            builder = ["docker", "build", "--tag", image, "--file", str(self.root / dockerfile)]
-            if tool == "comfyui" and self.cuda:
-                builder += ["--build-arg", "TORCH_INDEX=https://download.pytorch.org/whl/cu128"]
-            run([*builder, str(self.root)])
+            dockerfile = "speech.Dockerfile"
+            if tool == "comfyui":
+                dockerfile = "comfy.cuda.Dockerfile" if self.cuda else "comfy.Dockerfile"
+            run(["docker", "build", "--tag", image, "--file", str(self.root / dockerfile), str(self.root)])
         else:
             if tool == "asr":
                 import speech

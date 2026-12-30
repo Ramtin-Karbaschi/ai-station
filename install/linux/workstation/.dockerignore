@@ -1,4 +1,5 @@
 **
 !comfy.Dockerfile
+!comfy.cuda.Dockerfile
 !speech.Dockerfile
 !speech.py
