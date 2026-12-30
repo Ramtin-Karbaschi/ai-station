@@ -38,6 +38,7 @@ services:
       OPENAI_API_KEY: ${STATION_KEY}
       WEBUI_SECRET_KEY: ${STATION_WEBUI_SECRET}
       WEBUI_URL: http://127.0.0.1:${STATION_WEBUI_PORT}
+      CORS_ALLOW_ORIGIN: "http://127.0.0.1:${STATION_WEBUI_PORT};http://localhost:${STATION_WEBUI_PORT}"
       ENABLE_OLLAMA_API: "false"
       ENABLE_VERSION_UPDATE_CHECK: "false"
       ENABLE_BASE_MODELS_CACHE: "false"
@@ -50,6 +51,8 @@ services:
     depends_on: [litellm]
     mem_limit: 1400m
     memswap_limit: 1400m
+    healthcheck:
+      start_period: 5m
 
   n8n:
     image: docker.n8n.io/n8nio/n8n@sha256:818ae55aa208b147d2314c5f3c573d3232b110f8f76528a50ba6305c64b8cb3c

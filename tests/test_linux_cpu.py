@@ -75,6 +75,8 @@ class LinuxCpuFixtureTests(unittest.TestCase):
         for port in ("API", "WEBUI", "N8N", "COMFY"):
             self.assertIn(f'127.0.0.1:${{STATION_{port}_PORT}}:', compose)
         self.assertNotIn('ports: ["${', compose)
+        self.assertIn('CORS_ALLOW_ORIGIN: "http://127.0.0.1:${STATION_WEBUI_PORT};http://localhost:${STATION_WEBUI_PORT}"',
+                      compose)
 
     def test_plan_rejects_invalid_ports_and_unknown_models(self) -> None:
         if sys.platform == "win32":
