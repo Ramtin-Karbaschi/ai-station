@@ -2,7 +2,18 @@
 
 All notable project changes should be recorded in this file.
 
-## Unreleased
+## 0.1.5
+
+- Windows shows the version installed by Setup in About and the footer.
+  The sidebar checks for stable releases without an account and starts
+  a verified download when you choose an update.
+- Setup restores the app version along with the other application files
+  if an update fails its startup check.
+- Linux setup remembers selected tools after an interruption and applies
+  configuration changes to running core services. Run the installed
+  command with the argument **guide** to read the help offline.
+- The Windows Guides tab covers first use, models, ports, tools, and
+  recovery. The Windows and Linux packages have separate setup guides.
 
 ## 2026-12-04
 

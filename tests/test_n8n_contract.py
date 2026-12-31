@@ -50,7 +50,7 @@ class N8nContractTests(unittest.TestCase):
         )
         self.assertEqual(
             env["N8N_INSTANCE_AI_MODEL"],
-            "${N8N_INSTANCE_AI_MODEL:-Qwen3.8-27B-UD-Q4_K_M}",
+            "${N8N_INSTANCE_AI_MODEL:-Qwen4-35B-A3B-Q4_K_M}",
         )
         self.assertEqual(env["N8N_INSTANCE_AI_MODEL_API_KEY"], "${N8N_LLM_API_KEY:-}")
         self.assertIn("searxng:8080", env["N8N_INSTANCE_AI_SEARXNG_URL"])

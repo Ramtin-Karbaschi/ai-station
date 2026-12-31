@@ -57,7 +57,7 @@ cmd_projects_create() {
     exit 2
   fi
 
-  local models="Qwen3.8-27B-UD-Q4_K_M,Qwen3-Embedding-8B-Q4_K_M"
+  local models="Qwen4-35B-A3B-Q4_K_M,Qwen3-Embedding-8B-Q4_K_M"
   local rpm=""
   local tpm=""
   while [[ $# -gt 0 ]]; do
@@ -140,7 +140,7 @@ if "defaults" not in data:
         "base_url_host": "http://127.0.0.1:4000/v1",
         "base_url_docker": "http://llm-gateway:4000/v1",
         "docker_network": "ai-platform",
-        "default_model": "Qwen3.8-27B-UD-Q4_K_M",
+        "default_model": "Qwen4-35B-A3B-Q4_K_M",
         "timeout_seconds": 120,
     }
 registry_path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
@@ -154,7 +154,7 @@ env_path.write_text(
             "LLM_BASE_URL=http://127.0.0.1:4000/v1",
             "LLM_BASE_URL_DOCKER=http://llm-gateway:4000/v1",
             f"LLM_API_KEY={api_key}",
-            f"LLM_MODEL={(models_csv.split(',')[0] or 'Qwen3.8-27B-UD-Q4_K_M').strip()}",
+            f"LLM_MODEL={(models_csv.split(',')[0] or 'Qwen4-35B-A3B-Q4_K_M').strip()}",
             "LLM_TIMEOUT_SECONDS=120",
             "LLM_DOCKER_NETWORK=ai-platform",
             "",
@@ -275,7 +275,7 @@ if env_path.is_file():
     lines = env_path.read_text(encoding="utf-8").splitlines()
     rewritten = []
     seen_model = False
-    default = wanted[0] if wanted else "Qwen3.8-27B-UD-Q4_K_M"
+    default = wanted[0] if wanted else "Qwen4-35B-A3B-Q4_K_M"
     for line in lines:
         if line.startswith("LLM_MODEL="):
             rewritten.append(f"LLM_MODEL={default}")

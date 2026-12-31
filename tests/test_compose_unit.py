@@ -2,7 +2,11 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import shutil
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -48,6 +52,21 @@ class ComposeUnitAndRecommendedModelsTests(unittest.TestCase):
         update = (ROOT / "scripts/update-image-lock.sh").read_text(encoding="utf-8")
         self.assertIn(escaped, verify)
         self.assertIn(escaped, update)
+
+    @unittest.skipUnless(sys.platform == "linux" and shutil.which("docker"), "requires Linux Docker Compose")
+    def test_offline_image_lock_does_not_require_runtime_model_env(self) -> None:
+        if subprocess.run(["docker", "compose", "version"], capture_output=True).returncode:
+            self.skipTest("requires Docker Compose v2")
+        result = subprocess.run(
+            ["bash", "scripts/verify-image-lock.sh", "--offline-config"],
+            cwd=ROOT,
+            env={**os.environ, "AI_STATION_MODELS_ENV_FILE": "/missing/ai-station-models.env"},
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
+        self.assertIn("IMAGE LOCK VERIFICATION PASSED", result.stdout)
 
     def test_compose_yml_declares_the_single_project(self) -> None:
         text = (ROOT / "compose.yml").read_text(encoding="utf-8")

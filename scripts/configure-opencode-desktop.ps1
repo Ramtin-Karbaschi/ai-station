@@ -100,8 +100,8 @@ Get-ChildItem -LiteralPath $resolvedNativeConfig -Filter "opencode.jsonc.bak-*" 
 $nativeGuard = [ordered]@{
     '$schema' = "https://opencode.ai/config.json"
     enabled_providers = @("ai-station")
-    model = "ai-station/Ornith-1.5-35B-Q4_K_M"
-    small_model = "ai-station/Ornith-1.5-35B-Q4_K_M"
+    model = "ai-station/Qwen4-35B-A3B-Q4_K_M"
+    small_model = "ai-station/Qwen4-35B-A3B-Q4_K_M"
     default_agent = "build"
     share = "disabled"
     autoupdate = $false
@@ -127,6 +127,12 @@ $nativeGuard = [ordered]@{
                 timeout = 600000
             }
             models = [ordered]@{
+                "Qwen4-35B-A3B-Q4_K_M" = [ordered]@{
+                    name = "Qwen4 35B A3B"
+                    tool_call = $true
+                    modalities = [ordered]@{ input = @("text", "image"); output = @("text") }
+                    limit = [ordered]@{ context = 1048576; output = 4096 }
+                }
                 "Ornith-1.5-35B-Q4_K_M" = [ordered]@{
                     name = "Ornith Coding"
                     tool_call = $true

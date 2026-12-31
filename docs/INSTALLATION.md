@@ -1,5 +1,8 @@
 # Installation Guide
 
+For the Windows desktop and Linux workstation installers, see the
+[workstation installation guide](../install/README.md).
+
 AI Station installs the application into `/opt/ai-station` and stores models,
 caches, and backups under `/srv/ai-station`. The remaining operator decision
 is which local model fits the available GPU.
@@ -92,7 +95,8 @@ PowerShell, then start AI Station again.
 
 ## Verify the release install pack
 
-Use the install pack attached to the [latest published release](https://github.com/Ramtin-Karbaschi/ai-station/releases/latest).
+Build the managed deployment pack from the corresponding Git tag with
+`bash scripts/build-install-pack.sh release-output v2026.12.04`.
 At this writing, the latest tag is `v2026.12.04`. Copy the exact tag shown on
 that page into the commands below, then download both the ZIP and its adjacent
 `SHA256SUMS` from that same tag. Do not fetch each file through a separate
@@ -203,10 +207,10 @@ sudo ./scripts/ai status
 sudo ./scripts/ai verify
 ~~~
 
-The release bootstrap provisions the `core` model profile and starts the
-general station. Its six manifest files total 25.98 GiB: Qwen3.8 27B plus its
-projector (16.20 GiB), embedding and reranker (7.43 GiB), and Qwen3-ASR plus
-its projector (2.35 GiB). These are weight sizes; the download cache can need
+The release bootstrap provisions the `core` model profile and starts Qwen4
+35B A3B. The ten files total 57.19 GiB and include the Qwen4 vision projector,
+the retained Qwen3.8 fallback, embedding, reranker and speech recognition.
+The download cache can need
 additional storage. A new install also provisions the 2.88 GiB pinned
 Whisper fallback in the Open WebUI volume. The installer first checks that
 any existing compatible Whisper cache loads offline. Interrupted downloads

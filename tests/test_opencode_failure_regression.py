@@ -49,7 +49,7 @@ class OpenCodeFailureRegressionTests(unittest.TestCase):
                                 "input": {
                                     "command": "cd C:\\Users\\Developer\\Desktop && npx http-server -p 8080"
                                 },
-                                "output": "Directory Listings: visible\nAvailable on:\n  http://192.168.1.2:8080\n<shell_metadata>shell tool terminated command after exceeding timeout 30000 ms</shell_metadata>",
+                                "output": "Directory Listings: visible\nAvailable on:\n  http://10.0.0.1:8080\n<shell_metadata>shell tool terminated command after exceeding timeout 30000 ms</shell_metadata>",
                             },
                         }
                     ],

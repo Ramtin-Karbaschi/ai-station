@@ -43,7 +43,7 @@ filled `reasoning_content`, so OpenCode could not run an agentic tool
 loop. DeepSeek was `tool_call: false`. The project allowlist was coder +
 ornith only.
 
-A friend's Ollama/LAN layout (`192.168.1.21:11434`, GGUF-path model ids,
+An Ollama server on a LAN (`ollama.example:11434`, GGUF-path model ids,
 context 87040, `ornith-rag` on `:30890`) is not copied.
 
 ## Options considered

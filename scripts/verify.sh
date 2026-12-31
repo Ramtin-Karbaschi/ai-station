@@ -90,6 +90,7 @@ case "$active_profile" in
     ;;
   vision) chat_model="Qwen3.8-27B-Vision-UD-Q4_K_M" ;;
   qwen38) chat_model="Qwen3.8-27B-UD-Q4_K_M" ;;
+  qwen4) chat_model="Qwen4-35B-A3B-Q4_K_M" ;;
   longwriter) chat_model="LongWriter-Zero-32B-Q4_K_M" ;;
   comfyui-experimental)
     echo "FAIL: no active chat model; ComfyUI is a media runtime"
@@ -179,6 +180,7 @@ case "$active_profile" in
   vision) check_runtime http://127.0.0.1:8085/v1/models "Vision Model Server" ;;
   ornith) check_runtime http://127.0.0.1:8086/v1/models "Ornith Model Server" ;;
   qwen38) check_runtime http://127.0.0.1:8087/v1/models "Qwen3.8 Model Server" ;;
+  qwen4) check_runtime http://127.0.0.1:8094/v1/models "Qwen4 Candidate Model Server" ;;
   longwriter) check_runtime http://127.0.0.1:8088/v1/models "LongWriter Model Server" ;;
   "")
     if [[ "$runtime_mode" == "cpu_fallback" ]]; then

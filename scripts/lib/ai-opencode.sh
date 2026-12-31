@@ -2,12 +2,13 @@
 # Sourced by scripts/ai after core lifecycle commands are defined.
 
 OPENCODE_CODER_MODEL="Ornith-1.5-35B-Q4_K_M"
+OPENCODE_QWEN4_MODEL="Qwen4-35B-A3B-Q4_K_M"
 OPENCODE_GENERAL_MODEL="Qwen3.8-27B-UD-Q4_K_M"
 OPENCODE_REASONING_MODEL="Qwen3.8-27B-Reasoning-UD-Q4_K_M"
 OPENCODE_ORNITH_MODEL="Ornith-1.5-35B-Q4_K_M"
 OPENCODE_PROJECT_ID="opencode"
 OPENCODE_API_KEY_PLACEHOLDER="__AI_STATION_OPENCODE_API_KEY__"
-OPENCODE_ALLOWED_MODELS="${OPENCODE_CODER_MODEL},${OPENCODE_GENERAL_MODEL},${OPENCODE_REASONING_MODEL},Qwen3.8-27B-Vision-UD-Q4_K_M"
+OPENCODE_ALLOWED_MODELS="${OPENCODE_QWEN4_MODEL},${OPENCODE_CODER_MODEL},${OPENCODE_GENERAL_MODEL},${OPENCODE_REASONING_MODEL},Qwen3.8-27B-Vision-UD-Q4_K_M"
 OPENCODE_MANAGER="$ROOT/scripts/opencode_config.py"
 OPENCODE_RUNTIME_MANIFEST="$ROOT/config/clients/opencode/runtime.json"
 
@@ -106,8 +107,8 @@ Usage:
   ai opencode preview status|stop
   ai opencode audit-session SESSION.json [--json]
   ai opencode desktop configure|status
-  ai opencode use general|coder|reasoning|ornith
-  ai opencode test [--model general|coder|reasoning|ornith]
+  ai opencode use qwen4|general|coder|reasoning|ornith
+  ai opencode test [--model qwen4|general|coder|reasoning|ornith]
 EOF
       ;;
     *)
@@ -265,8 +266,8 @@ cmd_opencode_acceptance() {
 ai_opencode_apply_profile() {
   local profile="${1:-}"
   case "$profile" in
-    general|coder|reasoning|ornith) ;;
-    *) echo "Usage: ai opencode use general|coder|reasoning|ornith" >&2; return 2 ;;
+    qwen4|general|coder|reasoning|ornith) ;;
+    *) echo "Usage: ai opencode use qwen4|general|coder|reasoning|ornith" >&2; return 2 ;;
   esac
   local config
   config="$(ai_opencode_home)/opencode.jsonc"
@@ -283,7 +284,7 @@ ai_opencode_apply_profile() {
 cmd_opencode_use() {
   local profile="${1:-}"
   if [[ $# -ne 1 ]]; then
-    echo "Usage: ai opencode use general|coder|reasoning|ornith" >&2
+    echo "Usage: ai opencode use qwen4|general|coder|reasoning|ornith" >&2
     return 2
   fi
   ai_opencode_apply_profile "$profile"
@@ -292,7 +293,7 @@ cmd_opencode_use() {
 }
 
 cmd_opencode_test() {
-  local profile="coder"
+  local profile="qwen4"
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --model) profile="${2:-}"; shift 2 ;;
@@ -301,6 +302,7 @@ cmd_opencode_test() {
   done
   local public runtime_port
   case "$profile" in
+    qwen4) public="$OPENCODE_QWEN4_MODEL"; runtime_port=8094 ;;
     general) public="$OPENCODE_GENERAL_MODEL"; runtime_port=8082 ;;
     coder) public="$OPENCODE_CODER_MODEL"; runtime_port=8083 ;;
     reasoning) public="$OPENCODE_REASONING_MODEL"; runtime_port=8084 ;;

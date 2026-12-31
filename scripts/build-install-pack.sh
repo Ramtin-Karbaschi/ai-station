@@ -37,7 +37,10 @@ trap 'rm -rf -- "$WORK_DIR"' EXIT
 STAGE="$WORK_DIR/$NAME"
 mkdir -p "$STAGE/install/windows" "$STAGE/install/linux" "$STAGE/AI Station"
 
+cp -a "$ROOT/VERSION" "$STAGE/"
 cp -a "$ROOT/install/README.md" "$STAGE/install/"
+cp -a "$ROOT/install/windows/README.md" "$STAGE/install/windows/"
+cp -a "$ROOT/install/linux/README.md" "$STAGE/install/linux/"
 cp -a "$ROOT/install/windows/Install-AIStation.ps1" "$STAGE/install/windows/"
 cp -a "$ROOT/install/linux/install-ai-station.sh" "$STAGE/install/linux/"
 if [[ -n "$PACK_REF" ]]; then
@@ -47,6 +50,11 @@ if [[ -n "$PACK_REF" ]]; then
   grep -Fq "else { \"$PACK_REF\" }" "$STAGE/install/windows/Install-AIStation.ps1"
   printf '%s\n' "$PACK_REF" > "$STAGE/RELEASE_REF"
 fi
+mkdir -p "$STAGE/install/linux/workstation"
+for file in ai-station compose.yaml litellm.yaml models.json comfy.Dockerfile comfy.cuda.Dockerfile .dockerignore \
+  desktop.py continue_tool.py speech.py speech.compose.yaml speech.Dockerfile hardware.py compose.cuda.yaml; do
+  cp -a "$ROOT/install/linux/workstation/$file" "$STAGE/install/linux/workstation/"
+done
 chmod +x "$STAGE/install/linux/install-ai-station.sh"
 cp -a "$ROOT/AI Station/AI Station.cmd" "$ROOT/AI Station/AI Station Manager.cmd" \
   "$ROOT/AI Station/README.md" "$STAGE/AI Station/"

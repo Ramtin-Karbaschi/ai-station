@@ -5,7 +5,7 @@ N8N_RUNTIME_DIR="${AI_STATION_DATA:-/srv/ai-station}/runtime/n8n"
 N8N_HEALTH_URL="http://127.0.0.1:5678/healthz"
 N8N_UI_URL="http://127.0.0.1:5678"
 N8N_PROJECT_ID="n8n"
-N8N_PROJECT_MODELS="Qwen3.8-27B-UD-Q4_K_M,Ornith-1.5-35B-Q4_K_M,Qwen3-Embedding-8B-Q4_K_M"
+N8N_PROJECT_MODELS="Qwen4-35B-A3B-Q4_K_M,Qwen3.8-27B-UD-Q4_K_M,Ornith-1.5-35B-Q4_K_M,Qwen3-Embedding-8B-Q4_K_M"
 
 ai_n8n_usage() {
   cat <<'EOF'
@@ -153,10 +153,11 @@ cmd_n8n_configure() {
   ai_n8n_ensure_project
   ai_n8n_sync_litellm_key
   cat <<EOF
-n8n Instance AI is wired to LiteLLM (Qwen3.8-27B-UD-Q4_K_M) via compose env.
+n8n Instance AI is wired to LiteLLM (Qwen4-35B-A3B-Q4_K_M) via compose env.
 From n8n HTTP Request nodes use:
   http://llm-gateway:4000/v1/chat/completions
 Canonical model:
+  Qwen4-35B-A3B-Q4_K_M
   Qwen3.8-27B-UD-Q4_K_M
 Import station templates from:
   ${ROOT}/config/clients/n8n/workflows/

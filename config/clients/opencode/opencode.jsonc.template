@@ -4,8 +4,8 @@
   "enabled_providers": [
     "ai-station"
   ],
-  "model": "ai-station/Ornith-1.5-35B-Q4_K_M",
-  "small_model": "ai-station/Ornith-1.5-35B-Q4_K_M",
+  "model": "ai-station/Qwen4-35B-A3B-Q4_K_M",
+  "small_model": "ai-station/Qwen4-35B-A3B-Q4_K_M",
   "default_agent": "build",
   "share": "disabled",
   "autoupdate": false,
@@ -100,6 +100,18 @@
         "timeout": 600000
       },
       "models": {
+        "Qwen4-35B-A3B-Q4_K_M": {
+          "name": "Qwen4 35B A3B",
+          "tool_call": true,
+          "modalities": {
+            "input": ["text", "image"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 1048576,
+            "output": 4096
+          }
+        },
         "Ornith-1.5-35B-Q4_K_M": {
           "name": "Ornith Coding",
           "tool_call": true,

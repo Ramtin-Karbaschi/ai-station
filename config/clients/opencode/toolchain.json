@@ -17,5 +17,5 @@
     "ruff": "0.12.9"
   },
   "install_root": "/usr/local/lib/ai-station/opencode-toolchain",
-  "vscode_extension": "sst-dev.opencode@0.0.13"
+  "vscode_extension": "sst-dev.opencode@1.0.1"
 }

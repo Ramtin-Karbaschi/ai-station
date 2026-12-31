@@ -1,0 +1,13 @@
+model_list:
+  - model_name: ai-station-chat
+    litellm_params:
+      model: openai/ai-station-chat
+      api_base: http://llama:8080/v1
+      api_key: local
+      timeout: 120
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+
+litellm_settings:
+  telemetry: false

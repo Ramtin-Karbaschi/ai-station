@@ -1,6 +1,32 @@
 #!/usr/bin/env bash
-# Bootstrap AI Station on Ubuntu-class Linux with NVIDIA + Docker.
+# Bootstrap AI Station on Linux.
 set -Eeuo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+if [[ ${1:-} != --legacy-nvidia ]] &&
+   { [[ ${1:-} != --nvidia ]] || [[ -f "$here/workstation/ai-station" ]]; }; then
+  options=()
+  case "${1:-}" in
+    --cpu) options=(--backend cpu); shift ;;
+    --nvidia) options=(--backend cuda); shift ;;
+  esac
+  action=install
+  if [[ ${1:-} == --plan ]]; then
+    action=plan
+    shift
+  fi
+  if [[ ! -f "$here/workstation/ai-station" ]]; then
+    echo "Download and extract AIStation-Linux.tar.gz before running this installer." >&2
+    exit 1
+  fi
+  exec python3 "$here/workstation/ai-station" "$action" "${options[@]}" "$@"
+fi
+
+shift
+if (( $# )); then
+  echo "Usage: $0 [--legacy-nvidia | [--plan] [--backend auto|cpu|cuda] [workstation options]]" >&2
+  exit 2
+fi
 
 REPO_URL="${AI_STATION_REPO_URL:-https://github.com/Ramtin-Karbaschi/ai-station.git}"
 CLONE_DIR="${AI_STATION_CLONE_DIR:-}"

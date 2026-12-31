@@ -119,6 +119,27 @@
       "note": "Retained long-form writing / RL profile. Never experimental. Never delete. Q8_0 was rejected on this 24 GiB GPU; Q4_K_M is the pin."
     },
     {
+      "id": "qwen4-35b-a3b-q4",
+      "display_name": "Qwen4-35B-A3B-Q4_K_M",
+      "public_model_id": "Qwen4-35B-A3B-Q4_K_M",
+      "alias": "local-qwen4",
+      "role": "qwen4",
+      "family": "qwen",
+      "kind": "vision",
+      "profile": "qwen4",
+      "service": "llm-qwen4",
+      "port": 8094,
+      "backend_model": "ai-station-qwen4",
+      "base_url": "http://127.0.0.1:8094/v1",
+      "enabled": true,
+      "heavy": true,
+      "supports_vision": true,
+      "supports_tools": true,
+      "manifest_id": "qwen4-35b-a3b-q4-shard-1",
+      "mmproj_manifest_id": "qwen4-35b-a3b-mmproj-q8",
+      "note": "Optional evaluation candidate. Existing public defaults continue to use their current profiles."
+    },
+    {
       "id": "embedding-qwen3-8b",
       "display_name": "Qwen3-Embedding-8B-Q4_K_M",
       "public_model_id": "Qwen3-Embedding-8B-Q4_K_M",

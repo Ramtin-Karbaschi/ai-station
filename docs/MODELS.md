@@ -94,7 +94,7 @@ Studio 2026 additions are not production until a local smoke exists (ADR-028):
 
 | Pack | Size (GiB) |
 |---|---:|
-| Core (general + retrieval + ASR) | 25.98 |
+| Core (Qwen4 + Qwen3.8 fallback + retrieval + ASR) | 57.19 |
 | Other chat/vision/rerank GGUFs | 40.17 |
 | Retained chat (Ornith + Qwen3.8 + LongWriter) | 54.91 |
 | ComfyUI MiniMax Music 3 | 11.10 |
@@ -102,7 +102,8 @@ Studio 2026 additions are not production until a local smoke exists (ADR-028):
 | ComfyUI FLUX.2-dev | 30.45 |
 | Speech (Qwen3-ASR 1.7B Q8 + mmproj) | 2.35 |
 | Studio 2026 + OCR (pinned, not all accepted) | 192.66 |
-| **All manifest weights** | **361.62** |
+| Qwen4 candidate pack | 31.21 |
+| **All manifest weights** | **392.83** |
 
 Evidence files: `benchmarks/results/20260823/` (LiteLLM and ComfyUI
 smokes). Hardware planning remains in the table above, not a guarantee
@@ -120,14 +121,10 @@ Model GGUF and safetensors are **not** in Git. They live under
 | Optional local Python virtualenvs (`.venvs/`) | not part of Git | Workstation-only; do not treat as product size. |
 | Digest-pinned Compose images | tens of GiB | Runtime containers, not model weights and not the Git tree. |
 
-Current production-plus-studio manifest total after Qwen3.8/Ornith
-consolidation plus pinned (not yet all locally accepted) studio/ASR/OCR
-weights: **361.62 GiB**.
-
 The official project size **without AI model weights** is the Git
 application: about **1.2 MiB** of tracked source. The current manifest
-weight set is **361.62 GiB** under `/srv/ai-station` and is provisioned
-separately with `ai models install` / `make models-core`.
+weight set totals **392.83 GiB** under `/srv/ai-station` across all
+profiles. Provision Core with `make models-core`.
 
 ## Manifest fields
 
@@ -152,11 +149,12 @@ Each model entry contains:
 
 Files required for the default station start:
 
-- Qwen3.8 27B shared general/reasoning GGUF and vision projector;
+- Qwen4 35B A3B GGUF shards and vision projector;
+- Qwen3.8 27B and its vision projector for the retained general and CPU profiles;
 - Qwen3 Embedding 8B Q4_K_M and Qwen3 Reranker 4B Q6_K;
 - Qwen3-ASR 1.7B Q8 and its audio projector.
 
-The six files total **25.98 GiB** by manifest byte sizes. The model profile is
+The ten files total **57.19 GiB** by manifest byte sizes. The model profile is
 the source for both installer provisioning and `make models-core`.
 
 ~~~bash
@@ -272,6 +270,35 @@ silently overwritten.
 /srv/ai-station/models/comfyui
 ~~~
 
+## Qwen4 35B A3B
+
+The 31.21 GiB pack contains `qwen4-35b-a3b-q4-shard-1`,
+`qwen4-35b-a3b-q4-shard-2`, `qwen4-35b-a3b-q4-shard-3`, and the
+`qwen4-35b-a3b-mmproj-q8` projector. Install and verify the pack before
+switching:
+
+~~~bash
+./scripts/provision-models.sh --profile qwen4-candidate
+./scripts/verify-models.sh --profile qwen4-candidate
+ai models active
+ai models use qwen4
+~~~
+
+Use `Qwen4-35B-A3B-Q4_K_M` through LiteLLM at
+`http://127.0.0.1:4000/v1`. Qwen4 takes the heavy GPU slot and uses
+Qwen's [native 1,048,576-token limit](https://huggingface.co/Qwen/Qwen4-35B-A3B).
+The 24 GiB CUDA configuration uses Q8 KV caches, up to 32 GPU layers,
+36 CPU expert layers, and a CPU vision projector. The first request after
+loading can take longer while the mapped embeddings are read from disk.
+LiteLLM allows up to two hours on this route for long prompt processing.
+
+Qwen4 is the shipped startup and Open WebUI default. An existing active
+profile or an explicit `AI_STATION_DEFAULT_PROFILE` takes precedence for
+startup. On a CPU-fallback installation, set `AI_STATION_WEBUI_DEFAULT_MODEL`
+to `Qwen3.8-27B-UD-Q4_K_M` and match `AI_STATION_WEBUI_CONTEXT` to the bounded
+CPU runtime, then recreate the Open WebUI service. Use
+`ai models use <previous-profile>` to switch an existing station back.
+
 ## Runtime profile switch
 
 ~~~bash
@@ -279,6 +306,7 @@ ai models use general
 ai models use coder
 ai models use ornith
 ai models use qwen38
+ai models use qwen4
 ai models use longwriter
 ai models stop
 ~~~
@@ -289,6 +317,7 @@ Admission dry-run:
 ai provider start llama-cpp-coder --dry-run
 ai provider start llama-cpp-ornith --dry-run
 ai provider start llama-cpp-qwen38 --dry-run
+ai provider start llama-cpp-qwen4 --dry-run
 ai provider start llama-cpp-longwriter --dry-run
 ~~~
 
