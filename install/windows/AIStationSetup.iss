@@ -224,14 +224,33 @@ begin
     SetProvisioningStatus('Preparing the starter model...');
 end;
 
+function SetSetupEnvironmentVariable(const Name, Value: String): Integer;
+  external 'SetEnvironmentVariableW@kernel32.dll stdcall';
+
 function RunProvisioning(const Executable, Args, Directory: String; var ExitCode: Integer): Boolean;
+var
+  ModulePath: String;
 begin
-  try
-    Result := ExecAndLogOutput(Executable, Args, Directory, SW_SHOWNORMAL, ewWaitUntilTerminated, ExitCode, @ProvisioningLog);
-  except
-    Log(GetExceptionMessage);
+  { Setup runs Windows PowerShell, which cannot load PowerShell 7's modules. }
+  ModulePath := GetEnv('PSModulePath');
+  if SetSetupEnvironmentVariable('PSModulePath', ExtractFileDir(Executable) + '\Modules') = 0 then
+  begin
+    Log('Could not initialize the Windows PowerShell module path.');
     ExitCode := 1;
     Result := False;
+    Exit;
+  end;
+  try
+    try
+      Result := ExecAndLogOutput(Executable, Args, Directory, SW_SHOWNORMAL, ewWaitUntilTerminated, ExitCode, @ProvisioningLog);
+    except
+      Log(GetExceptionMessage);
+      ExitCode := 1;
+      Result := False;
+    end;
+  finally
+    if SetSetupEnvironmentVariable('PSModulePath', ModulePath) = 0 then
+      Log('Could not restore the original PowerShell module path.');
   end;
 end;
 

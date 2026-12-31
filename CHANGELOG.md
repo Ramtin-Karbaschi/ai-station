@@ -10,6 +10,7 @@ All notable project changes should be recorded in this file.
   snapshot. Validate startup before committing an app update.
 - Read the platform port defaults from one versioned workstation contract.
 - Validate recovery journals and check Linux backup images before restoring files.
+- Load Windows PowerShell modules correctly when Setup starts from PowerShell 7.
 - Verify the build provenance of the Windows and Linux installers.
 - Publish the exact installer files tested on the release branch.
 
