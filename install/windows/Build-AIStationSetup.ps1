@@ -2,7 +2,9 @@
 param(
     [ValidatePattern('^\d+\.\d+\.\d+(\.\d+)?$')][string]$Version,
     [string]$OutputDirectory,
-    [string]$Compiler
+    [string]$Compiler,
+    [ValidatePattern('^[A-Fa-f0-9]{40}$')][string]$SigningThumbprint,
+    [uri]$TimestampServer
 )
 
 $ErrorActionPreference = 'Stop'
@@ -14,6 +16,7 @@ if (!$Version) {
 if (!$OutputDirectory) { $OutputDirectory = Join-Path $repository 'dist/windows' }
 $OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
 $requiredSources = @(
+    'install/workstation-ports.json',
     'install/windows/AIStationSetup.iss',
     'install/windows/Install-AIStationWorkstation.ps1',
     'install/windows/AIStationControlCenter.ps1',
@@ -131,6 +134,22 @@ try {
 $setup = Get-Item -LiteralPath (Join-Path $OutputDirectory 'AIStation-Setup.exe')
 $minimumSetupBytes = 100KB
 if ($setup.Length -lt $minimumSetupBytes) { throw "Compiled setup is unexpectedly small ($($setup.Length) bytes)." }
+if ($SigningThumbprint -or $TimestampServer) {
+    if (!$SigningThumbprint -or !$TimestampServer -or !$TimestampServer.IsAbsoluteUri -or
+        $TimestampServer.Scheme -ne 'https' -or $TimestampServer.UserInfo) {
+        throw 'Provide a code-signing certificate thumbprint and an HTTPS timestamp server.'
+    }
+    $certificate = Get-ChildItem Cert:/CurrentUser/My,Cert:/LocalMachine/My -CodeSigningCert |
+        Where-Object { $_.Thumbprint -eq $SigningThumbprint -and $_.HasPrivateKey } |
+        Select-Object -First 1
+    if (!$certificate -or $certificate.Subject -eq $certificate.Issuer -or $certificate.NotAfter -le (Get-Date)) {
+        throw 'An approved, certificate-authority-issued code-signing certificate with a private key is required.'
+    }
+    $signature = Set-AuthenticodeSignature -LiteralPath $setup.FullName -Certificate $certificate -HashAlgorithm SHA256 -TimestampServer $TimestampServer.AbsoluteUri
+    if ($signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate) {
+        throw 'Windows did not validate the signed installer and its timestamp.'
+    }
+}
 $hash = (Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
 [IO.File]::WriteAllText("$($setup.FullName).sha256", "$hash  $($setup.Name)$([Environment]::NewLine)", [Text.Encoding]::ASCII)
 

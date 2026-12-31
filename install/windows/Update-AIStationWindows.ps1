@@ -1,11 +1,10 @@
 ﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('Check', 'Prepare', 'Apply')]
+    [ValidateSet('Check', 'Prepare', 'Apply', 'BeginSetup', 'CompleteSetup', 'RollbackSetup')]
     [string]$Action,
     [Parameter(Mandatory = $true)]
     [string]$InstallRoot,
-    [Parameter(Mandatory = $true)]
     [ValidatePattern('^\d+\.\d+\.\d+(\.\d+)?$')]
     [string]$CurrentVersion,
     [switch]$UseCache,
@@ -178,11 +177,85 @@ function Test-AssetUri {
     return $true
 }
 
+function Get-StationRegistrationPath {
+    'Software\Microsoft\Windows\CurrentVersion\Uninstall\{5DF4D0F8-66CB-464E-BE51-948CA5E48731}_is1'
+}
+
+function Assert-RegistrationOwner($Key,[string]$Root) {
+    $location = [string]$Key.GetValue('InstallLocation')
+    if (!$location -or (Get-FullPath $location).TrimEnd('\') -ine $Root.TrimEnd('\') -or $Key.SubKeyCount -ne 0) {
+        throw 'The Windows installer registration belongs to another installation or contains unexpected subkeys.'
+    }
+}
+
+function Read-StationRegistration([string]$Root) {
+    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey((Get-StationRegistrationPath))
+    if (!$key) { return @{ Present=$false; Values=@() } }
+    try {
+        Assert-RegistrationOwner $key $Root
+        $values = @(foreach ($name in $key.GetValueNames()) {
+            $kind = $key.GetValueKind($name)
+            $value = $key.GetValue($name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+            if ($kind -eq 'Binary') { $value = [Convert]::ToBase64String($value) }
+            if ($kind -eq 'QWord') { $value = [string]$value }
+            [pscustomobject]@{ Name=$name; Kind=[string]$kind; Value=$value }
+        })
+        @{ Present=$true; Values=$values }
+    } finally { $key.Dispose() }
+}
+
+function Restore-StationRegistration([string]$Root,$Snapshot) {
+    $path = Get-StationRegistrationPath
+    $registry = [Microsoft.Win32.Registry]::CurrentUser
+    $key = $registry.OpenSubKey($path,$true)
+    try {
+        if ($key) { Assert-RegistrationOwner $key $Root }
+        if (!$Snapshot.Present) {
+            if ($key) {
+                $key.Dispose()
+                $key = $null
+                $registry.DeleteSubKey($path,$false)
+            }
+            return
+        }
+        if (!$key) { $key = $registry.CreateSubKey($path) }
+        foreach ($name in $key.GetValueNames()) {
+            if ($name -notin $Snapshot.Values.Name) { $key.DeleteValue($name,$false) }
+        }
+        foreach ($entry in $Snapshot.Values) {
+            $kind = [Microsoft.Win32.RegistryValueKind]$entry.Kind
+            $value = switch ($kind) {
+                'Binary' { ,([Convert]::FromBase64String([string]$entry.Value)) }
+                'MultiString' { ,([string[]]$entry.Value) }
+                'QWord' { [long]$entry.Value }
+                'DWord' { [int]$entry.Value }
+                'String' { [string]$entry.Value }
+                'ExpandString' { [string]$entry.Value }
+                default { throw 'The installer registration snapshot contains an unsupported value type.' }
+            }
+            $key.SetValue($entry.Name,$value,$kind)
+        }
+    } finally { if ($key) { $key.Dispose() } }
+}
+
+function Get-ManagedConfigurationPaths {
+    'state/windows/profile.json'
+    'state/windows/ports.json'
+    'state/windows/control-center-profiles.json'
+    'state/windows/installed-components.json'
+}
+
+function Get-StationUninstallerPaths([string]$Root) {
+    Get-ChildItem -LiteralPath $Root -File -Filter 'unins*' |
+        Where-Object { $_.Name -match '^unins\d{3,}\.(exe|dat|msg)$' } | ForEach-Object Name
+}
+
 function Get-ManagedRollbackRoots {
-    # These are application files shipped by Setup.  State, downloads, model
-    # bytes, service definitions and user profiles are intentionally excluded.
+    # Application files shipped by Setup. The bounded configuration list and
+    # installer registration are captured separately.
     @(
         'install/windows',
+        'install/workstation-ports.json',
         'config/clients/comfyui/workflows',
         'config/clients/comfyui/manifest.json',
         'config/model-manifest.json',
@@ -199,7 +272,9 @@ function Assert-RollbackPath {
     $fullPath = [IO.Path]::GetFullPath($Path)
     if (!$fullPath.StartsWith($fullRoot, [StringComparison]::OrdinalIgnoreCase)) { throw "Rollback path escaped the install root: root=$fullRoot path=$fullPath" }
     $relative = $fullPath.Substring($fullRoot.Length).Replace('\','/')
-    if ($relative -match '^(?i)state(?:/|$)|^(?i)downloads(?:/|$)|^(?i)models(?:/|$)') { throw 'Rollback cannot touch user state or model paths.' }
+    if ($relative -match '^(?i)(state|downloads|models)(?:/|$)' -and $relative -notin (Get-ManagedConfigurationPaths)) {
+        throw 'Rollback cannot touch user state or model paths.'
+    }
     $parent = [IO.Path]::GetDirectoryName($fullPath)
     while ($parent -and $parent.StartsWith($fullRoot.TrimEnd('\'),[StringComparison]::OrdinalIgnoreCase)) {
         Assert-NotReparse $parent
@@ -235,8 +310,11 @@ function New-RollbackSnapshot {
     $snapshot = Join-Path $UpdatesPath ('rollback.' + [guid]::NewGuid().ToString('N'))
     $payload = Join-Path $snapshot 'files'
     [IO.Directory]::CreateDirectory($payload) | Out-Null
+    $registration = Read-StationRegistration $Root
+    Save-UpdateJson ($registration | ConvertTo-Json -Depth 8 -Compress) (Join-Path $snapshot 'registration.json')
     $records = @()
-    foreach ($relative in Get-ManagedRollbackRoots) {
+    $paths = @(Get-ManagedRollbackRoots) + @(Get-ManagedConfigurationPaths) + @(Get-StationUninstallerPaths $Root)
+    foreach ($relative in $paths) {
         $source = Assert-RollbackPath $Root (Join-Path $Root ($relative -replace '/', '\\'))
         Assert-NotReparse $source -Tree
         if (!(Test-Path -LiteralPath $source)) { continue }
@@ -271,9 +349,12 @@ function Restore-RollbackSnapshot {
     if (!(Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw 'Rollback snapshot manifest is missing.' }
     Assert-NotReparse $Snapshot -Tree
     $records = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
-    $managed = Get-ManagedRollbackRoots
+    $managed = @(Get-ManagedRollbackRoots) + @(Get-ManagedConfigurationPaths) + @(Get-StationUninstallerPaths $Root)
+    $registration = Get-Content -LiteralPath (Join-Path $Snapshot 'registration.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     foreach ($record in $records | Where-Object { $_.kind -eq 'directory' -or $_.kind -eq 'file' }) {
-        if ($record.relative -notin $managed) { throw 'Rollback contains an unexpected application path.' }
+        if ($record.relative -notin $managed -and $record.relative -notmatch '^unins\d{3,}\.(exe|dat|msg)$') {
+            throw 'Rollback contains an unexpected application path.'
+        }
         $target = Assert-RollbackPath $Root (Join-Path $Root ($record.relative -replace '/', '\\'))
         Assert-NotReparse $target -Tree
         if ($record.kind -eq 'directory') {
@@ -306,6 +387,7 @@ function Restore-RollbackSnapshot {
             else { Remove-Item -LiteralPath $target -Force }
         }
     }
+    Restore-StationRegistration $Root $registration
 }
 
 function Test-InstalledStartup {
@@ -339,6 +421,66 @@ function Test-InstalledStartup {
     } finally {
         $check.Dispose()
     }
+}
+
+function Get-UpgradeServiceHelper {
+    $helper = Join-Path $PSScriptRoot 'setup/ServiceTransition.ps1'
+    if (!(Test-Path -LiteralPath $helper -PathType Leaf)) { $helper = Join-Path $PSScriptRoot 'ServiceTransition.ps1' }
+    $helper
+}
+
+function Invoke-UpgradeServices([string]$Root,[string]$Snapshot,[string]$Operation) {
+    Assert-NotReparse $Snapshot
+    $helper = Join-Path $Snapshot 'ServiceTransition.ps1'
+    Assert-NotReparse $helper
+    & $helper -Action $Operation -InstallRoot $Root -ReceiptPath (Join-Path $Snapshot 'services.json') -KeepReceipt
+}
+
+function Read-UpgradeSnapshot([string]$Updates) {
+    $path = Join-Path $Updates 'pending.json'
+    Assert-NotReparse $path
+    if (!(Test-Path -LiteralPath $path -PathType Leaf)) { return }
+    $pending = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($pending.snapshot -notmatch '^rollback\.[a-f0-9]{32}$') { throw 'Invalid Windows upgrade recovery journal.' }
+    Join-Path $Updates $pending.snapshot
+}
+
+function Begin-StationUpgrade([string]$Root,[string]$Updates) {
+    $snapshot = New-RollbackSnapshot $Root $Updates
+    Copy-Item -LiteralPath (Get-UpgradeServiceHelper) -Destination (Join-Path $snapshot 'ServiceTransition.ps1')
+    $json = @{snapshot=(Split-Path -Leaf $snapshot)} | ConvertTo-Json -Compress
+    Save-UpdateJson $json (Join-Path $Updates 'pending.json')
+    $snapshot
+}
+
+function Finish-StationUpgrade([string]$Updates,[string]$Snapshot) {
+    $fullSnapshot = Get-FullPath $Snapshot
+    if ((Split-Path -Parent $fullSnapshot) -ine (Get-FullPath $Updates) -or
+        (Split-Path -Leaf $fullSnapshot) -notmatch '^rollback\.[a-f0-9]{32}$') { throw 'Unexpected backup path.' }
+    Assert-NotReparse $fullSnapshot -Tree
+    $pending = Read-UpgradeSnapshot $Updates
+    if (!$pending -or (Get-FullPath $pending) -ine $fullSnapshot) {
+        throw 'The recovery journal does not match the completed upgrade.'
+    }
+    # Commit recovery before removing backup files so interruption cannot leave
+    # an active journal pointing to a partially deleted backup.
+    [IO.File]::Delete((Join-Path $Updates 'pending.json'))
+    try { Remove-Item -LiteralPath $fullSnapshot -Recurse -Force -ErrorAction Stop }
+    catch { [Console]::Error.WriteLine('Could not remove the completed upgrade backup. ' + $_.Exception.Message) }
+}
+
+function Undo-StationUpgrade([string]$Root,[string]$Updates,[string]$Snapshot) {
+    if (Test-Path -LiteralPath (Join-Path $Snapshot 'services.json') -PathType Leaf) {
+        try { Invoke-UpgradeServices $Root $Snapshot Suspend }
+        catch {
+            # Restore application code even if the candidate manager could not
+            # stop its services. The restored manager validates the receipt.
+            [Console]::Error.WriteLine($_.Exception.Message)
+        }
+    }
+    Restore-RollbackSnapshot $Root $Snapshot
+    Invoke-UpgradeServices $Root $Snapshot Resume
+    Finish-StationUpgrade $Updates $Snapshot
 }
 
 function Download-Asset {
@@ -379,6 +521,7 @@ function Download-Asset {
 
 try {
     $canReopen = $false
+    $resultDirectoryReady = $false
     $rollbackPath = $null
     $InstallRoot = Get-FullPath $InstallRoot
     $updates = Join-Path $InstallRoot 'state/windows/updates'
@@ -390,10 +533,34 @@ try {
         }
     }
     [IO.Directory]::CreateDirectory($updates) | Out-Null
+    $resultDirectoryReady = $true
     $lockPath = Join-Path $updates 'update.lock'
     if ([IO.File]::Exists($lockPath) -and ([IO.File]::GetAttributes($lockPath) -band [IO.FileAttributes]::ReparsePoint)) {
         throw 'Invalid updater lock file.'
     }
+
+    if ($Action -in @('BeginSetup','CompleteSetup','RollbackSetup')) {
+        $applyLock = [IO.File]::Open($lockPath,'OpenOrCreate','ReadWrite','None')
+        $pending = Read-UpgradeSnapshot $updates
+        if ($Action -eq 'BeginSetup') {
+            if ($pending) { Undo-StationUpgrade $InstallRoot $updates $pending }
+            $rollbackPath = Begin-StationUpgrade $InstallRoot $updates
+            Invoke-UpgradeServices $InstallRoot $rollbackPath Suspend
+        } elseif ($pending) {
+            if ($Action -eq 'RollbackSetup') { Undo-StationUpgrade $InstallRoot $updates $pending }
+            else {
+                $rollbackPath = $pending
+                Test-InstalledStartup $InstallRoot $ReleaseVersion
+                Invoke-UpgradeServices $InstallRoot $pending Resume
+                Finish-StationUpgrade $updates $pending
+            }
+        } elseif ($Action -eq 'CompleteSetup') {
+            throw 'The Windows upgrade recovery journal is missing.'
+        }
+        exit 0
+    }
+
+    if (!$CurrentVersion) { throw 'CurrentVersion is required for this updater action.' }
 
     if ($Action -eq 'Check') {
         # Serialize checks so simultaneous windows can reuse the same cache.
@@ -454,9 +621,12 @@ try {
     if (!$canReopen) { throw 'Close AI Station and check again to install the update.' }
     $applyLock = [IO.File]::Open($lockPath, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
     [void](Test-Installer $SetupPath $ReleaseVersion $Sha256)
-    $rollbackPath = New-RollbackSnapshot $InstallRoot $updates
+    $pending = Read-UpgradeSnapshot $updates
+    if ($pending) { throw 'A setup transaction is pending. Run Windows Setup in update mode to recover it first.' }
+    $rollbackPath = Begin-StationUpgrade $InstallRoot $updates
+    Invoke-UpgradeServices $InstallRoot $rollbackPath Suspend
     $shortcut = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'AI Station.lnk'
-    $arguments = @('/AISTATIONUPDATE=1','/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/NOCLOSEAPPLICATIONS',('/DIR="' + $InstallRoot.TrimEnd('\') + '"'))
+    $arguments = @('/AISTATIONUPDATE=1','/AISTATIONMANAGEDUPDATE=1','/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/NOCLOSEAPPLICATIONS',('/DIR="' + $InstallRoot.TrimEnd('\') + '"'))
     if (Test-Path -LiteralPath $shortcut -PathType Leaf) {
         try {
             $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
@@ -469,19 +639,25 @@ try {
     $process = Start-Process -FilePath $SetupPath -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
     if ($process.ExitCode -ne 0) { throw "Windows Setup exited with code $($process.ExitCode)." }
     Test-InstalledStartup $InstallRoot $ReleaseVersion
+    Invoke-UpgradeServices $InstallRoot $rollbackPath Resume
+    Finish-StationUpgrade $updates $rollbackPath
+    $rollbackPath = $null
     $launchVersion = $ReleaseVersion
     $result = Write-Result $true 'applied' $ReleaseVersion $SetupPath $Sha256.ToLowerInvariant() "Updated AI Station to $ReleaseVersion."
-    Save-UpdateJson $result (Join-Path $updates 'result.json')
+    try { Save-UpdateJson $result (Join-Path $updates 'result.json') }
+    catch { [Console]::Error.WriteLine('The update was applied, but its result could not be saved.') }
     Write-Output $result
 } catch {
-    if ($Action -eq 'Apply') {
+    if ($Action -in @('Apply','BeginSetup','CompleteSetup','RollbackSetup')) {
         $rollbackMessage = ''
         if ($rollbackPath) {
-            try { Restore-RollbackSnapshot $InstallRoot $rollbackPath; $rollbackMessage = ' The previous application files and shortcuts were restored.' }
+            try { Undo-StationUpgrade $InstallRoot $updates $rollbackPath; $rollbackMessage = ' The previous application, settings, registration, and services were restored.' }
             catch { $rollbackMessage = " Rollback also failed: $($_.Exception.Message)" }
         }
         $failure = Write-Result $false 'failed' $ReleaseVersion '' '' (("Update could not be installed. " + $_.Exception.Message) + $rollbackMessage)
-        if ($canReopen) { try { Save-UpdateJson $failure (Join-Path $updates 'result.json') } catch {} }
+        if ($resultDirectoryReady -and ($canReopen -or $Action -ne 'Apply')) {
+            try { Save-UpdateJson $failure (Join-Path $updates 'result.json') } catch {}
+        }
         Write-Output $failure
         exit 1
     }

@@ -63,6 +63,20 @@ verify release checksums before running an installer. Model and package
 downloads, update checks, and external integrations use the network.
 See the [threat model](docs/security/THREAT_MODEL.md) for trust boundaries.
 
+## Code signing policy
+
+The [project maintainer](https://github.com/Ramtin-Karbaschi) manages source
+changes, reviews contributions, and approves requests to sign AI Station
+Windows installers. The release notes declare whether the Windows installer
+has an Authenticode signature. Unsigned releases may trigger a SmartScreen
+warning or be blocked by local policy. Verify the download against its SHA-256
+file before running Setup.
+See the [release guide](docs/WORKSTATION_RELEASE.md#windows-code-signing).
+
+AI Station uses network connections for installer and model downloads,
+release checks, and integrations you enable. The optional clients apply
+their own privacy policies to features you use through them.
+
 ## Documentation
 
 - [Installation guides](install/README.md) and [support scope](docs/SUPPORT.md)

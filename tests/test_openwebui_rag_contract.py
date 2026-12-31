@@ -105,7 +105,9 @@ class OpenWebuiRagContractTests(unittest.TestCase):
     def test_embedder_is_cpu_only_like_reranker(self) -> None:
         compose = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))
         embedder = compose["services"]["embedder"]
-        self.assertEqual(embedder.get("gpus"), [])
+        self.assertNotIn("gpus", embedder)
+        self.assertFalse(embedder.get("deploy", {}).get("resources", {}).get("reservations", {}).get("devices"))
+        self.assertEqual(embedder["environment"]["CUDA_VISIBLE_DEVICES"], "")
         cmd = embedder["command"]
         self.assertEqual(cmd[cmd.index("-ngl") + 1], "0")
         providers = yaml.safe_load(PROVIDERS.read_text(encoding="utf-8"))

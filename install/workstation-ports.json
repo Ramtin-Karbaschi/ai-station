@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "windows": {
+    "api": 4000,
+    "llama": 18083,
+    "asr": 18092,
+    "comfyui": 8188,
+    "n8n": 5678,
+    "voice": 18095,
+    "embedding": 28990,
+    "reranker": 28991,
+    "pilot": 23002
+  },
+  "linux": {
+    "api": 4000,
+    "webui": 3000,
+    "n8n": 5678,
+    "comfy": 8188,
+    "piper": 18095,
+    "asr": 18096
+  }
+}

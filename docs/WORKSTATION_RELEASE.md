@@ -4,6 +4,11 @@ Use this procedure to validate Windows and Linux workstation packages from
 one commit. `VERSION` supplies the product version. A release tag has the
 form `v<version>`.
 
+The installer workflow verifies a GitHub build attestation for each platform
+against the selected source commit and workflow. Windows Authenticode is a
+separate check that Windows uses to identify the publisher. A development run
+can attest an unsigned installer for testing.
+
 ## Build and verify
 
 Run focused checks on the relevant operating system. The managed Compose
@@ -26,8 +31,40 @@ if ($LASTEXITCODE -ne 0) { throw 'Windows Python checks failed' }
 .\install\windows\Build-AIStationSetup.ps1
 ~~~
 
+For public distribution, use a code-signing certificate approved for the
+project. Pass its thumbprint and an HTTPS timestamp server to the Windows
+builder with `-SigningThumbprint` and `-TimestampServer`. The builder verifies
+the Authenticode signature and timestamp before writing hashes. Development
+builds can run without a signing certificate.
+
 Verify the executable version and its SHA-256 file. The build also writes
 a CycloneDX SBOM in `dist/windows`.
+
+#### Windows code signing
+
+Enable `sign_windows` for a release that will use Authenticode. When SignPath
+signing is available, connect this repository as a trusted
+GitHub build system. Configure a ZIP artifact with a single signing target,
+`AIStation-Setup.exe`, and enforce the `AI Station` product name and build
+version. Scope its signing policy to this release workflow on `stage`.
+Require maintainer approval for each signing request and
+enable MFA for the GitHub and SignPath accounts that approve requests.
+
+Configure the `windows-code-signing` GitHub environment for the `stage`
+branch. Unsigned builds use `windows-validation`
+without signing credentials. Store the submitter token in the signing environment secret
+`SIGNPATH_API_TOKEN`. Set `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`,
+`SIGNPATH_SIGNING_POLICY_SLUG`, `SIGNPATH_ARTIFACT_CONFIGURATION_SLUG`, and
+`SIGNPATH_CERTIFICATE_THUMBPRINT` as environment variables. Allow the exact
+SignPath action commit used by the workflow in the repository's selected
+Actions policy.
+
+Run the release workflow on `stage` with `sign_windows` enabled. Approve
+the request in SignPath after reviewing its source commit and artifact.
+The workflow verifies the returned signature and timestamp and recalculates
+the checksum and SBOM digest before attestation. Download the resulting
+Windows and Linux artifacts from that run for acceptance. Add a link to the
+[Code signing policy](../README.md#code-signing-policy) in release notes.
 
 ### Linux
 
@@ -59,31 +96,39 @@ addresses, paths and users when a reproducible example is needed.
 | Optional services | Startup and one representative workflow, image graph, or speech request for the capabilities being claimed. |
 | Acceleration | Actual device, driver, available memory, model, and engine backend. A rendered Compose configuration demonstrates the configuration contract. |
 
+Run failure recovery checks in a disposable test installation with a
+previous release and at least one running service. Induce a failure after
+the new files are installed. Compare the version and configuration bytes
+with the previous install, then check the same service set and a real
+request. On Windows also check the installed-app registration. Keep failure
+fixtures and machine-specific results in the private acceptance record.
+
+The [workstation port contract](../install/workstation-ports.json) supplies
+installer defaults. Keep established platform keys compatible with existing
+profiles, and document changes to endpoint defaults in the platform guides.
+
 See [Support and verification scope](SUPPORT.md) for the distinction between
 a checked contract and a live result.
 
 ## Stage and publish
 
-1. Validate on `development`. Promote the reviewed commit to `stage` and
-   then `main` after release acceptance.
-2. Create a version tag on the accepted commit. The tagged workflow builds
-   both installers and verifies their checksums before preparing a release
-   draft. It leaves an already public release intact.
-3. Review the draft's source tag, installer versions, both checksums, and
-   the Windows SBOM. Record applicability and acceptance gaps in the release
-   notes. Review the published-facing description, commit messages and
-   attachments for private hostnames, local addresses, personal paths,
-   credentials and identifying test details before sharing them.
-4. Give readers the platform requirements, artifact names, checksum steps,
-   first launch, and the upgrade path in the release notes. Link to the
-   Windows and Linux guides from the release tag.
-5. Publish the draft and download both installers through the public
-   links. Compare each SHA-256 with its released checksum. Test upgrading
-   from the previous public release using the public assets and check
-   that local state and model files survive.
+1. Validate the changes on `development` and prepare the release commit on
+   `stage`. Dispatch **Workstation installer release** from `stage` with the
+   value from `VERSION`. Choose the Windows signature status before building.
+2. Download both artifacts from the same successful run. Confirm its source
+   commit, the installer versions, checksums, and Windows SBOM digest. Run
+   live acceptance on those files and retain them for release.
+3. Fast-forward `main` to the accepted commit and create `v<version>` on it.
+   Attach the two accepted installers, their SHA-256 files, and the Windows
+   SBOM to a draft. Confirm the downloaded draft assets match the tested files
+   byte for byte before publishing.
+4. In the release notes give the system requirements, download and checksum
+   steps, first launch, and upgrade path. State the Authenticode status. For an
+   unsigned installer, explain the possible SmartScreen warning and managed
+   device restrictions. Link to both installation guides. Check every public
+   attachment and note for private hostnames, paths, addresses and test details.
+5. Publish the draft, download the installers from the public release, and
+   confirm their digests match the files used for acceptance.
 
-If Actions is disabled, perform both builds and checksum steps locally
-from the exact tagged checkout. Upload both installers with their
-checksums and the Windows SBOM to the same draft. Keep integrity evidence
-with the release. This procedure follows release integrity and build
-verification practices. [NIST Secure Software Development Framework](https://csrc.nist.gov/pubs/sp/800/218/final)
+Keep the original assets of previous releases available at their existing
+URLs. [NIST Secure Software Development Framework](https://csrc.nist.gov/pubs/sp/800/218/final)

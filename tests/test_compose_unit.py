@@ -68,6 +68,25 @@ class ComposeUnitAndRecommendedModelsTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
         self.assertIn("IMAGE LOCK VERIFICATION PASSED", result.stdout)
 
+        rendered = subprocess.run(
+            ["bash", "scripts/compose-ai-station.sh", "--offline-config",
+             "config", "--no-env-resolution", "--format", "json"],
+            cwd=ROOT,
+            env={**os.environ, "COMPOSE_PROFILES": "*"},
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=True,
+        )
+        services = json.loads(rendered.stdout)["services"]
+        for name in ("embedder", "reranker", "asr-qwen3"):
+            with self.subTest(name=name):
+                service = services[name]
+                reservations = service.get("deploy", {}).get("resources", {}).get("reservations", {})
+                self.assertFalse(reservations.get("devices"))
+                self.assertFalse(service.get("gpus"))
+                self.assertEqual(service["environment"]["CUDA_VISIBLE_DEVICES"], "")
+
     def test_compose_yml_declares_the_single_project(self) -> None:
         text = (ROOT / "compose.yml").read_text(encoding="utf-8")
         self.assertTrue(text.startswith("# One Compose project."))

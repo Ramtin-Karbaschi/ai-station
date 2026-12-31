@@ -99,8 +99,9 @@ services:
   embedder:
     image: ghcr.io/ggml-org/llama.cpp:server-cuda
     restart: unless-stopped
-    # CPU-only so RAG survives the one heavy GPU chat profile (ADR-022).
-    gpus: []
+    # Keep the embedder on CPU alongside a GPU chat profile (ADR-022).
+    environment:
+      CUDA_VISIBLE_DEVICES: ""
     command:
       - -m
       - /models/${EMBEDDING_MODEL_FILE:-embedding/qwen3-embedding-8b-q4_k_m.gguf}

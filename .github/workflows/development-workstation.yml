@@ -11,16 +11,23 @@ jobs:
   linux:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - name: Test Linux setup
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare the Linux checks
         run: |
-          bash -n install/linux/install-ai-station.sh
-          python3 -m unittest discover -s tests -p 'test_linux_*.py'
-          python3 -m unittest discover -s tests -p test_continue_tool.py
+          python3 -m venv "$RUNNER_TEMP/ai-station-checks"
+          "$RUNNER_TEMP/ai-station-checks/bin/pip" install -r apps/gateway/requirements.txt ruff==0.6.8
+          echo "$RUNNER_TEMP/ai-station-checks/bin" >> "$GITHUB_PATH"
+      - name: Run the repository and workstation checks
+        run: |
+          bash -n install/linux/install-ai-station.sh scripts/build-linux-workstation.sh
+          ruff check --no-cache --select E9,F apps install/linux/workstation install/windows/native
+          make check
       - name: Build Linux package
         run: bash scripts/build-linux-workstation.sh
       - name: Upload Linux package
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: AIStation-Linux
           path: dist/linux/
@@ -29,7 +36,9 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Test Windows setup contracts
         shell: pwsh
         run: |
@@ -46,7 +55,7 @@ jobs:
         shell: pwsh
         run: ./install/windows/Build-AIStationSetup.ps1 -OutputDirectory $pwd/dist/windows
       - name: Upload Windows setup
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: AIStation-Windows
           path: dist/windows/

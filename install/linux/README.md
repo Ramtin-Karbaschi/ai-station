@@ -163,6 +163,12 @@ stop idle tools and run ASR by itself.
 
 ## Retry, upgrade, and troubleshoot
 
+An upgrade keeps a local recovery copy until the core services and selected
+tools finish setup. If setup fails, it restores the previous version and
+configuration and checks the services that were running before the upgrade.
+Cached dependencies and model downloads can be reused. After an interrupted
+upgrade, rerun setup against the same prefix so it can recover first.
+
 - For an interrupted 0.1.0 install, rerun the same setup command with
   the same prefix and tool flags. Current development builds record the
   selected tools and report pending work in `--plan`. Verified downloads

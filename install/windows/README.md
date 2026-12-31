@@ -11,6 +11,11 @@ your selection. WSL and Docker are unnecessary for this setup.
 
 ## Verify and run Setup
 
+Check the release notes for the installer’s Authenticode status. An unsigned
+installer may show **Unknown publisher** or trigger a Microsoft Defender
+SmartScreen warning. Managed devices may block it. Follow your device’s
+security policy. [Microsoft SmartScreen guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation)
+
 1. Download `AIStation-Setup.exe` and `AIStation-Setup.exe.sha256` from the
    same [release](https://github.com/Ramtin-Karbaschi/ai-station/releases/latest).
 2. In PowerShell, open the folder containing both downloads. Run:
@@ -24,7 +29,7 @@ your selection. WSL and Docker are unnecessary for this setup.
    Start-Process -FilePath '.\AIStation-Setup.exe'
    ~~~
 
-   SHA-256 verifies that the file matches the release checksum. The Windows installer is unsigned. [Microsoft PowerShell checksum reference](https://learn.microsoft.com/powershell/module/microsoft.powershell.utility/get-filehash)
+   SHA-256 verifies that the file matches the release checksum. [Microsoft PowerShell checksum reference](https://learn.microsoft.com/powershell/module/microsoft.powershell.utility/get-filehash)
 
 3. Choose the install folder and whether to add a desktop shortcut.
 4. Choose **Everyday use**, **AI development and programming**, or **Custom
@@ -87,10 +92,12 @@ for its local task broker.
   & '.\AIStation-Setup.exe' '/AISTATIONUPDATE=1' "/DIR=$root"
   ~~~
 
-- If Setup or an update fails, read the first meaningful error before
-  retrying. Keep the installation folder intact. A failed automatic
-  update attempts to restore the previously installed application files
-  and shortcuts. Models and user state are outside that rollback.
+- Keep the installation folder intact if an update stops. Update mode
+  keeps a recovery copy of application files, port and component settings,
+  Windows registration, and the services that were running. If startup
+  validation fails, setup restores the previous version and starts those
+  services again. Rerun setup in update mode to retry an interrupted
+  recovery. Model files and tool data stay in their existing folders.
 - The installation folder and the profiles of separately installed desktop
   clients can contain local data. Keep a protected backup before moving
   the installation or removing an app with its own account, chat, or

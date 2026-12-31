@@ -6,11 +6,9 @@ import os
 import re
 import signal
 import sys
-import time
 import urllib.error
 import urllib.parse
 import urllib.request
-import uuid
 from functools import lru_cache
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer

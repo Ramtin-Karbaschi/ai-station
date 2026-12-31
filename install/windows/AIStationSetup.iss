@@ -5,6 +5,7 @@
 [Setup]
 AppId={{5DF4D0F8-66CB-464E-BE51-948CA5E48731}
 AppName=AI Station
+SetupMutex=AIStation.Workstation.Setup
 AppVersion={#SetupVersion}
 VersionInfoVersion={#SetupVersion}
 VersionInfoProductVersion={#SetupVersion}
@@ -36,8 +37,11 @@ Name: "custom"; Description: "Custom selection"; Flags: iscustom
 #include ComponentInclude
 
 [Files]
+Source: "{#RepoRoot}\install\workstation-ports.json"; DestDir: "{app}\install"; Flags: ignoreversion
 Source: "{#VersionManifest}"; DestDir: "{app}"; DestName: "VERSION"; Flags: ignoreversion
 Source: "{#RepoRoot}\install\windows\setup\ServiceTransition.ps1"; DestDir: "{tmp}"; Flags: dontcopy
+Source: "{#RepoRoot}\install\windows\setup\ServiceTransition.ps1"; DestDir: "{app}\install\windows\setup"; Flags: ignoreversion
+Source: "{#RepoRoot}\install\windows\Update-AIStationWindows.ps1"; DestDir: "{tmp}"; Flags: dontcopy
 Source: "{#RepoRoot}\install\windows\*.ps1"; DestDir: "{app}\install\windows"; Flags: ignoreversion
 Source: "{#RepoRoot}\install\windows\AIStationControlCenter.cmd"; DestDir: "{app}\install\windows"; Flags: ignoreversion
 Source: "{#RepoRoot}\install\windows\AIStation.ico"; DestDir: "{app}\install\windows"; Flags: ignoreversion
@@ -79,6 +83,7 @@ var
   PendingTools: TNewStaticText;
   CustomSetupExitCode: Integer;
   ServiceResumeRoot: String;
+  ManualUpdateTransaction: Boolean;
 
 function GetCustomSetupExitCode: Integer;
 begin
@@ -249,8 +254,27 @@ begin
     Result := TransitionServices(ServiceResumeRoot, 'Resume');
 end;
 
+function RunUpdatePhase(const Action: String): Boolean;
+var
+  Executable, Args: String;
+  ExitCode: Integer;
+begin
+  if not FileExists(ExpandConstant('{tmp}\Update-AIStationWindows.ps1')) then
+    ExtractTemporaryFile('Update-AIStationWindows.ps1');
+  if not FileExists(ExpandConstant('{tmp}\ServiceTransition.ps1')) then
+    ExtractTemporaryFile('ServiceTransition.ps1');
+  Executable := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
+  Args := '-NoProfile -WindowStyle Hidden -NonInteractive -ExecutionPolicy RemoteSigned -File "' +
+    ExpandConstant('{tmp}\Update-AIStationWindows.ps1') + '" -Action ' + Action +
+    ' -InstallRoot "' + ExpandConstant('{app}') + '" -ReleaseVersion "{#SetupVersion}"';
+  Result := RunProvisioning(Executable, Args, ExpandConstant('{app}'), ExitCode) and (ExitCode = 0);
+end;
+
 procedure DeinitializeSetup;
 begin
+  if ManualUpdateTransaction then
+    if not RunUpdatePhase('RollbackSetup') then
+      Log('Could not complete automatic recovery. Run Setup again to retry recovery.');
   if not ResumeServices then
     Log('Could not resume all previously running AI Station services.');
 end;
@@ -258,10 +282,24 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
-  if not WantsProvisioning and
-     not FileExists(ExpandConstant('{app}\install\windows\AIStationControlCenter.ps1')) then
+  if not WantsProvisioning then
   begin
-    Result := 'Update mode requires an existing AI Station installation in the selected directory.';
+    if not FileExists(ExpandConstant('{app}\install\windows\AIStationControlCenter.ps1')) then
+    begin
+      Result := 'Update mode requires an existing AI Station installation in the selected directory.';
+      Exit;
+    end;
+    if ExpandConstant('{param:AISTATIONMANAGEDUPDATE|0}') = '1' then
+    begin
+      if not FileExists(ExpandConstant('{app}\state\windows\updates\pending.json')) then
+        Result := 'The managed update is missing its recovery journal.';
+    end
+    else
+    begin
+      ManualUpdateTransaction := RunUpdatePhase('BeginSetup');
+      if not ManualUpdateTransaction then
+        Result := 'Setup could not prepare recovery and stop AI Station. See the Setup log.';
+    end;
     Exit;
   end;
   if not FileExists(ExpandConstant('{app}\install\windows\native\StationPower.ps1')) then Exit;
@@ -326,27 +364,16 @@ begin
   PowerShell := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
   if not WantsProvisioning then
   begin
-    Backend := ExpandConstant('{app}\install\windows\Configure-AIStationNativeBerd.ps1');
-    Args := '-NoProfile -WindowStyle Hidden -ExecutionPolicy RemoteSigned -NonInteractive -File "' + Backend +
-      '" -InstallRoot "' + ExpandConstant('{app}') + '" -IfSelected -DeferWithoutModel';
-    WizardForm.StatusLabel.Caption := 'Applying the configuration for installed tools...';
-    if not RunProvisioning(PowerShell, Args, ExpandConstant('{app}'), ExitCode) or (ExitCode <> 0) then
+    { App updates replace managed files. Tools apply their settings when launched. }
+    if ManualUpdateTransaction then
     begin
-      CustomSetupExitCode := 1;
-      RaiseException('Setup could not update the installed Berd configuration.');
-    end;
-    Backend := ExpandConstant('{app}\install\windows\native\StationPower.ps1');
-    Args := '-NoProfile -WindowStyle Hidden -ExecutionPolicy RemoteSigned -NonInteractive -File "' + Backend +
-      '" -InstallRoot "' + ExpandConstant('{app}') + '" -Action ConfigureHidden';
-    if not RunProvisioning(PowerShell, Args, ExpandConstant('{app}'), ExitCode) or (ExitCode <> 0) then
-    begin
-      CustomSetupExitCode := 1;
-      RaiseException('Setup could not update the background service launchers.');
-    end;
-    if not ResumeServices then
-    begin
-      CustomSetupExitCode := 1;
-      RaiseException('Setup could not restart the previously running AI Station services.');
+      WizardForm.StatusLabel.Caption := 'Verifying the installed version and resuming services...';
+      if not RunUpdatePhase('CompleteSetup') then
+      begin
+        CustomSetupExitCode := 1;
+        RaiseException('The installation failed its startup or service check. Setup will restore the previous installation.');
+      end;
+      ManualUpdateTransaction := False;
     end;
     Exit;
   end;

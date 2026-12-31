@@ -8,6 +8,7 @@ import importlib.util
 from io import StringIO
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -227,6 +228,7 @@ class LinuxWorkstationFixtureTests(unittest.TestCase):
             station = Mock()
             station.model_ram = 440
             station.active.return_value = set()
+            station.managed_images.return_value = {}
             station.install_tool.side_effect = [False, RuntimeError("download interrupted")]
             with patch.multiple(cli, Station=Mock(return_value=station), run=Mock(),
                                 guard_memory=Mock(), transfer_model=Mock(), require_local_docker=Mock()), \
@@ -250,6 +252,84 @@ class LinuxWorkstationFixtureTests(unittest.TestCase):
                 cli.execute(args)
             self.assertIn("## Read the guide offline", output.getvalue())
             self.assertIn("## Retry, upgrade, and troubleshoot", output.getvalue())
+
+    def test_upgrade_restores_version_profile_files_and_running_services(self):
+        cli = self.cpu
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in cli.FILES:
+                shutil.copy2(cli.SOURCE / name, root / name)
+            shutil.copy2(cli.port_contract_file(), root / cli.PORT_CONTRACT_NAME)
+            (root / "VERSION").write_text("0.1.0\\n", encoding="ascii")
+            (root / "WORKSTATION_GUIDE.md").write_text("previous help\\n", encoding="utf-8")
+            saved = {"model": self.catalog[0]["id"], "tools": ["open-webui"], "ports": cli.PORTS,
+                     "chat_slots": 1, "compute": cli.hardware.CPU}
+            cli.record(root / "settings.json", saved)
+            cli.record(root / "credentials.json", {"key": "fixture", "webui": "fixture"})
+            config = root / "vscode-home/.continue/config.yaml"
+            config.parent.mkdir(parents=True)
+            config.write_text("previous client configuration", encoding="utf-8")
+            before = {name: (root / name).read_bytes() for name in cli.managed_upgrade_files(root)
+                      if (root / name).is_file()}
+            station = Mock()
+            station.model_ram = 440
+            station.active.return_value = {"llama", "litellm", "open-webui"}
+            station.env = {"STATION_COMFY_IMAGE": "fixture-comfyui:cpu", "STATION_PIPER_IMAGE": "fixture-piper:cpu"}
+            station.managed_images.return_value = {"fixture-comfyui:cpu": "sha256:" + "a" * 64}
+            def fail_tool_install(tool):
+                config.write_text("candidate client configuration", encoding="utf-8")
+                raise ValueError("Injected provisioning failure after Core starts")
+
+            station.install_tool.side_effect = fail_tool_install
+            args = Namespace(action="install", prefix=root, backend=None, model=None,
+                             chat_slots=None, tool=["n8n"])
+            run = Mock()
+            with patch.multiple(cli, Station=Mock(return_value=station), run=run,
+                                guard_memory=Mock(), transfer_model=Mock(), require_local_docker=Mock()):
+                with self.assertRaisesRegex(ValueError, "Injected provisioning failure"):
+                    cli.execute(args)
+            station.start.assert_called_once_with(cli.CORE, reconcile=True)
+            station.restore_services.assert_called_once_with(["litellm", "llama", "open-webui"])
+            run.assert_any_call(["docker", "image", "tag", "sha256:" + "a" * 64, "fixture-comfyui:cpu"])
+            self.assertEqual({name: (root / name).read_bytes() for name in before}, before)
+            self.assertFalse((root / cli.UPGRADE_JOURNAL).exists())
+
+    def test_upgrade_recovery_rejects_invalid_image_before_restoring_files(self):
+        cli = self.cpu
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in cli.FILES:
+                shutil.copy2(cli.SOURCE / name, root / name)
+            shutil.copy2(cli.port_contract_file(), root / cli.PORT_CONTRACT_NAME)
+            (root / "VERSION").write_text("0.1.0\n", encoding="ascii")
+            (root / "WORKSTATION_GUIDE.md").write_text("previous help\n", encoding="utf-8")
+            saved = {"model": self.catalog[0]["id"], "tools": [], "ports": cli.PORTS,
+                     "chat_slots": 1, "compute": cli.hardware.CPU}
+            cli.record(root / "settings.json", saved)
+            cli.record(root / "credentials.json", {"key": "fixture", "webui": "fixture"})
+            with patch.object(cli.os, "sched_getaffinity", return_value={0}, create=True):
+                station = cli.Station(root, self.catalog[0], cli.PORTS,
+                                      {"key": "fixture", "webui": "fixture"})
+            journal = cli.save_upgrade(root, station, set())
+            cli.record(journal / "rollback.json", {"services": [], "images": {"bad": "not-a-digest"}})
+            candidate = root / "compose.yaml"
+            candidate.write_text("candidate", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "invalid managed images"):
+                cli.recover_upgrade(root, journal)
+            self.assertEqual(candidate.read_text(encoding="utf-8"), "candidate")
+            self.assertTrue(journal.exists())
+
+            image = "sha256:" + "a" * 64
+            cli.record(journal / "rollback.json", {
+                "services": [], "images": {station.env["STATION_COMFY_IMAGE"]: image},
+            })
+            with patch.object(cli.os, "sched_getaffinity", return_value={0}, create=True), \
+                    patch.object(cli, "run", side_effect=RuntimeError("missing image")) as docker:
+                with self.assertRaisesRegex(RuntimeError, "missing image"):
+                    cli.recover_upgrade(root, journal)
+                docker.assert_called_once_with(["docker", "image", "inspect", "--format", "{{.Id}}", image], capture=True)
+            self.assertEqual(candidate.read_text(encoding="utf-8"), "candidate")
+            self.assertTrue(journal.exists())
 
     def test_repair_reconciles_running_core_without_requiring_new_free_memory(self):
         cli = self.cpu

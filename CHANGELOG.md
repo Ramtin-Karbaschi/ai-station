@@ -2,6 +2,17 @@
 
 All notable project changes should be recorded in this file.
 
+## 0.1.6
+
+- Recover the previous application files, port settings and running services
+  when a Linux or Windows upgrade cannot finish.
+- Keep Windows installer registration and uninstaller files in the recovery
+  snapshot. Validate startup before committing an app update.
+- Read the platform port defaults from one versioned workstation contract.
+- Validate recovery journals and check Linux backup images before restoring files.
+- Verify the build provenance of the Windows and Linux installers.
+- Publish the exact installer files tested on the release branch.
+
 ## 0.1.5
 
 - Windows shows the version installed by Setup in About and the footer.

@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 $ErrorActionPreference = 'Stop'
 $transition = Join-Path $PSScriptRoot '../install/windows/setup/ServiceTransition.ps1'
 $root = Join-Path ([IO.Path]::GetTempPath()) ('AIStation-SetupServices-' + [guid]::NewGuid().ToString('N'))
@@ -6,7 +6,10 @@ $native = Join-Path $root 'install/windows/native'
 $receipt = Join-Path $root 'resume.json'
 $started = [Collections.Generic.List[string]]::new()
 
-function Start-ScheduledTask([string]$TaskPath,[string]$TaskName) { $started.Add($TaskName) }
+function Start-ScheduledTask([string]$TaskPath,[string]$TaskName) {
+    $started.Add($TaskName)
+    [IO.File]::WriteAllText((Join-Path $root $TaskName),'running')
+}
 
 try {
     [void][IO.Directory]::CreateDirectory($native)
@@ -16,8 +19,8 @@ $stopped = Join-Path $InstallRoot 'stopped'
 if ($Action -eq 'Stop') { [IO.File]::WriteAllText($stopped,''); '{"ok":true}'; exit 0 }
 $running = !(Test-Path -LiteralPath $stopped)
 @{ ok=$true; components=@(
-    @{service='Core';taskName='Fixture Core';owned=$true;running=$running}
-    @{service='Workflows';taskName='Fixture Workflows';owned=$true;running=$running}
+    @{service='Core';taskName='Fixture Core';owned=$true;running=($running -or (Test-Path -LiteralPath (Join-Path $InstallRoot 'Fixture Core')))}
+    @{service='Workflows';taskName='Fixture Workflows';owned=$true;running=($running -or (Test-Path -LiteralPath (Join-Path $InstallRoot 'Fixture Workflows')))}
     @{service='Voice';taskName='Fixture Voice';owned=$true;running=$false}
     @{service='Media';taskName='Foreign Media';owned=$false;running=$true}
 )} | ConvertTo-Json -Depth 4 -Compress

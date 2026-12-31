@@ -401,7 +401,8 @@ services:
     deploy: {}
     profiles: ["reranker"]
     container_name: ai-station-reranker
-    gpus: []
+    environment:
+      CUDA_VISIBLE_DEVICES: ""
     command:
       - -m
       - /models/${RERANKER_MODEL_FILE:-reranker/qwen3-reranker-4b-q6_k.gguf}
@@ -434,7 +435,8 @@ services:
     deploy: {}
     profiles: ["asr"]
     container_name: ai-station-asr-qwen3
-    gpus: []
+    environment:
+      CUDA_VISIBLE_DEVICES: ""
     command:
       - -m
       - /models/${ASR_MODEL_FILE:-asr/qwen3-asr-1.7b-q8_0.gguf}

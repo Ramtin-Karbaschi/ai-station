@@ -18,12 +18,10 @@ import anyio
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
-from apps.gateway.app.admission import admit, probe_free_ram_mib
+from apps.gateway.app.admission import admit
 from apps.gateway.app.catalog import (
     CATALOG_PATH,
-    cached_catalog,
-    catalog_models,
-    load_catalog,
+    cached_catalog as cached_catalog,
     model_matches,
     normalize_model_id,
     public_model_id,

@@ -63,7 +63,7 @@ def station_config(prefix: Path) -> tuple[dict, dict, int]:
     settings_path = prefix / "settings.json"
     credentials_path = prefix / "credentials.json"
     if not settings_path.is_file():
-        raise ValueError(f"No AI Station installation at {prefix}. Run CPU install first.")
+        raise ValueError(f"No AI Station installation at {prefix}. Run AI Station Setup first.")
     if not credentials_path.is_file():
         raise ValueError(f"Missing gateway credentials at {credentials_path}.")
     settings = json.loads(settings_path.read_text(encoding="utf-8"))

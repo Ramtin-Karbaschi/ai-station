@@ -1,15 +1,15 @@
+﻿$aiStationPortContractPath = Join-Path $PSScriptRoot '../../workstation-ports.json'
+$aiStationPortContract = Get-Content -LiteralPath $aiStationPortContractPath -Raw -Encoding UTF8 | ConvertFrom-Json
+if ($aiStationPortContract.schemaVersion -ne 1 -or !$aiStationPortContract.windows) {
+    throw 'The Windows workstation port contract is missing or unsupported.'
+}
+
 function Get-AIStationNativePortDefaults {
-    [ordered]@{
-        api = 4000
-        llama = 18083
-        asr = 18092
-        comfyui = 8188
-        n8n = 5678
-        voice = 18095
-        embedding = 28990
-        reranker = 28991
-        pilot = 23002
+    $ports = [ordered]@{}
+    foreach ($entry in $aiStationPortContract.windows.PSObject.Properties) {
+        $ports[$entry.Name] = [int]$entry.Value
     }
+    $ports
 }
 
 function Confirm-AIStationNativePorts {

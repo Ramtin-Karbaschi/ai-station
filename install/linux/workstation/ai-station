@@ -7,6 +7,7 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import secrets
 import shutil
@@ -22,15 +23,32 @@ import hardware
 
 SOURCE = Path(__file__).resolve().parent
 FILES = (
-    "ai-station", "compose.yaml", "litellm.yaml", "models.json", "comfy.Dockerfile", "comfy.cuda.Dockerfile", ".dockerignore",
+    "compose.yaml", "litellm.yaml", "models.json", "comfy.Dockerfile", "comfy.cuda.Dockerfile", ".dockerignore",
     "desktop.py", "continue_tool.py", "speech.py", "speech.compose.yaml", "speech.Dockerfile",
-    "hardware.py", "compose.cuda.yaml",
+    "hardware.py", "compose.cuda.yaml", "ai-station",
 )
+PORT_CONTRACT_NAME = "workstation-ports.json"
+UPGRADE_FILES = (*FILES, PORT_CONTRACT_NAME, "WORKSTATION_GUIDE.md", "VERSION", "settings.json", "credentials.json")
+UPGRADE_JOURNAL = ".upgrade-pending"
 CORE = ("llama", "litellm")
 SERVICES = {"open-webui": 1000, "n8n": 480, "comfyui": 1600, "piper": 190, "asr": 3000}
 DESKTOP_TOOLS = {"berd": 450, "tether": 400, "vscode-continue": 500}
 TOOLS = (*SERVICES, *DESKTOP_TOOLS)
-PORTS = {"api": 4000, "webui": 3000, "n8n": 5678, "comfy": 8188, "piper": 18095, "asr": 18096}
+
+
+def port_contract_file():
+    installed = SOURCE / PORT_CONTRACT_NAME
+    return installed if installed.is_file() else SOURCE.parents[1] / PORT_CONTRACT_NAME
+
+
+def default_ports():
+    contract = json.loads(port_contract_file().read_text(encoding="utf-8"))
+    if contract.get("schemaVersion") != 1 or not isinstance(contract.get("linux"), dict):
+        raise ValueError("The Linux workstation port contract is missing or unsupported.")
+    return contract["linux"]
+
+
+PORTS = default_ports()
 SERVICE_PORT = {"litellm": "api", "open-webui": "webui", "n8n": "n8n", "comfyui": "comfy",
                 "piper": "piper", "asr": "asr"}
 MODEL_ALIAS = "ai-station-chat"
@@ -159,13 +177,13 @@ class Station:
         self.cuda = self.compute["backend"] == "cuda"
         self.model_ram = hardware.inference_memory(model, slots)
         project_prefix = "ai-station-cpu" if (root / ".ai-station-cpu").exists() else "ai-station"
-        project = project_prefix + "-" + hashlib.sha256(os.fsencode(root)).hexdigest()[:12]
+        self.project = project_prefix + "-" + hashlib.sha256(os.fsencode(root)).hexdigest()[:12]
         self.root = root
-        self.command = ["docker", "compose", "--project-name", project, "--project-directory", str(root),
+        self.command = ["docker", "compose", "--project-name", self.project, "--project-directory", str(root),
                         "--env-file", "/dev/null", "-f", str(root / "compose.yaml")]
         self.env = dict(os.environ, STATION_MODEL=model["filename"], STATION_ALIAS=MODEL_ALIAS,
-                        STATION_COMFY_IMAGE=f"{project}-comfyui:{self.compute['backend']}",
-                        STATION_PIPER_IMAGE=f"{project}-piper:cpu",
+                        STATION_COMFY_IMAGE=f"{self.project}-comfyui:{self.compute['backend']}",
+                        STATION_PIPER_IMAGE=f"{self.project}-piper:cpu",
                         STATION_CONTEXT=str(hardware.CONTEXT_PER_SLOT * slots),
                         STATION_CHAT_SLOTS=str(slots),
                         STATION_THREADS=str(max(1, min(4, len(os.sched_getaffinity(0))))),
@@ -187,6 +205,29 @@ class Station:
 
     def active(self):
         return set(self.compose("ps", "--status", "running", "--services", capture=True).split())
+
+    def managed_images(self):
+        # These two local tags can be replaced by Docker builds during setup.
+        images = {}
+        for tag in (self.env["STATION_COMFY_IMAGE"], self.env["STATION_PIPER_IMAGE"]):
+            result = subprocess.run(["docker", "image", "inspect", "--format", "{{.Id}}", tag],
+                                    capture_output=True, text=True, check=False)
+            if result.returncode == 0:
+                images[tag] = result.stdout.strip()
+        return images
+
+    def restore_services(self, running):
+        # Use project labels so a new service can be stopped even if the old
+        # Compose file has no definition for it.
+        lines = run(["docker", "ps", "--filter", f"label=com.docker.compose.project={self.project}",
+                     "--format", '{{.ID}} {{.Label "com.docker.compose.service"}}'], capture=True)
+        containers = [line.split(maxsplit=1) for line in lines.splitlines()]
+        extra = [item[0] for item in containers if len(item) == 2 and item[1] not in running]
+        if extra:
+            run(["docker", "stop", *extra])
+        if running:
+            self.compose("up", "-d", "--no-build", "--no-deps", *running)
+            self.ready(running)
 
     def start(self, services, *, reconcile=False):
         if "open-webui" in services:
@@ -338,6 +379,123 @@ class Station:
             desktop.launch(self.root, tool)
 
 
+def replace_file(source, target):
+    if source.is_symlink() or target.is_symlink():
+        raise ValueError(f"Setup cannot replace a symbolic link: {target.name}")
+    if source == target:
+        return
+    with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as handle:
+        temporary = Path(handle.name)
+    try:
+        shutil.copy2(source, temporary)
+        temporary.replace(target)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def previous_station(root):
+    return station_from_files(root, root)
+
+
+def station_from_files(root, source):
+    saved = settings_at(source)
+    catalog = json.loads((source / "models.json").read_text(encoding="utf-8"))
+    model = next((entry for entry in catalog if entry["id"] == saved["model"]), None)
+    if model is None:
+        raise ValueError("The installed profile refers to a model that is absent from its catalog.")
+    auth = json.loads((source / "credentials.json").read_text(encoding="utf-8"))
+    return Station(root, model, {**PORTS, **saved["ports"]}, auth,
+                   chat_slots(saved, None), saved.get("compute", hardware.CPU))
+
+
+def managed_upgrade_files(root):
+    from continue_tool import paths as continue_paths
+    from desktop import PROVIDER_ID, package_directory
+
+    desktop = root / "desktop"
+    client_files = (
+        continue_paths(root)["config"],
+        desktop / "berd-goose/config/config.yaml",
+        desktop / "berd-goose/config/custom_providers" / f"{PROVIDER_ID}.json",
+        package_directory(root, "berd") / "usr/lib/Berd/runtime-config.json",
+        desktop / "tether-config/Tether/data/config.json",
+    )
+    return (*UPGRADE_FILES, *(str(path.relative_to(root)) for path in client_files))
+
+
+def managed_path(root, name):
+    path = root / name
+    if path.resolve() != path:
+        raise ValueError(f"Upgrade recovery cannot use a symbolic link: {name}")
+    return path
+
+
+def save_upgrade(root, station, running):
+    staging = Path(tempfile.mkdtemp(prefix=".upgrade-snapshot-", dir=root))
+    try:
+        for name in managed_upgrade_files(root):
+            path = managed_path(root, name)
+            if path.is_file():
+                target = staging / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(path, target)
+        record(staging / "rollback.json", {"services": sorted(running), "images": station.managed_images()})
+        journal = root / UPGRADE_JOURNAL
+        staging.rename(journal)
+        return journal
+    finally:
+        if staging.exists():
+            shutil.rmtree(staging)
+
+
+def finish_upgrade(journal):
+    # Remove the active recovery marker atomically before cleaning up files.
+    trash = journal.with_name(".upgrade-cleanup-" + secrets.token_hex(8))
+    journal.rename(trash)
+    try:
+        shutil.rmtree(trash)
+    except OSError as error:
+        print(f"Could not remove the completed upgrade backup: {error.strerror}.", file=sys.stderr)
+
+
+def recover_upgrade(root, journal):
+    if journal.is_symlink() or (journal / "rollback.json").is_symlink():
+        raise ValueError("The upgrade recovery journal cannot be a symbolic link.")
+    snapshot = json.loads((journal / "rollback.json").read_text(encoding="utf-8"))
+    services = snapshot["services"]
+    if not isinstance(services, list) or any(name not in (*CORE, *SERVICES) for name in services):
+        raise ValueError("The upgrade journal contains an unknown service.")
+    required = ("settings.json", "credentials.json", "models.json", "compose.yaml", "ai-station")
+    if not all(managed_path(journal, name).is_file() for name in required):
+        raise ValueError("The upgrade recovery journal is missing its previous installation files.")
+    images = snapshot.get("images")
+    if not isinstance(images, dict) or any(
+        not isinstance(tag, str) or not isinstance(image, str)
+        or not re.fullmatch(r"sha256:[a-f0-9]{64}", image)
+        for tag, image in images.items()
+    ):
+        raise ValueError("The upgrade journal contains invalid managed images.")
+    station = station_from_files(root, journal)
+    tags = {station.env["STATION_COMFY_IMAGE"], station.env["STATION_PIPER_IMAGE"]}
+    if images.keys() - tags:
+        raise ValueError("The upgrade journal contains an unexpected image tag.")
+    if images:
+        run(["docker", "image", "inspect", "--format", "{{.Id}}", *dict.fromkeys(images.values())], capture=True)
+    for tag, image in images.items():
+        run(["docker", "image", "tag", image, tag])
+    paths = [(managed_path(journal, name), managed_path(root, name)) for name in managed_upgrade_files(root)]
+    for source, target in paths:
+        if source.is_file():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            replace_file(source, target)
+        elif target.is_file():
+            target.unlink()
+
+    station.restore_services(services)
+    finish_upgrade(journal)
+    print("Restored the previous AI Station version, settings, and running services.", flush=True)
+
+
 def execute(args):
     if args.action == "guide":
         print(guide_file().read_text(encoding="utf-8"), end="")
@@ -373,9 +531,15 @@ def execute(args):
         root.mkdir(parents=True, exist_ok=True)
         run(["docker", "compose", "version", "--short"])
         run(["docker", "info", "--format", "{{.ServerVersion}}"])
-    elif not (root / "settings.json").is_file():
+    elif not (root / "settings.json").is_file() and not (root / UPGRADE_JOURNAL).exists():
         raise ValueError(f"No AI Station installation at {root}. Run install first.")
     with locked(root):
+        journal = root / UPGRADE_JOURNAL
+        if journal.exists() or journal.is_symlink():
+            recover_upgrade(root, journal)
+            if SOURCE == root:
+                print("Run the installed command again to use the restored version.", flush=True)
+                return
         saved, model, tools, ports = config(root, args, catalog)
         slots = chat_slots(saved, args.chat_slots)
         auth_path = root / "credentials.json"
@@ -400,46 +564,60 @@ def execute(args):
             settings = {"model": model["id"], "tools": sorted(installed), "requested_tools": tools,
                         "ports": ports, "chat_slots": slots, "compute": compute}
             port_changed = any(value != ports[key] for key, value in saved.get("ports", {}).items())
-            old_compute = saved.get("compute", hardware.CPU)
-            if saved and (saved["model"] != model["id"] or port_changed or chat_slots(saved, None) != slots
-                          or compute != old_compute):
-                if Station(root, model, ports, auth, slots, old_compute).active():
-                    raise ValueError("Stop AI Station before changing its model, ports, chat slots, or backend.")
+            previous = previous_station(root) if saved else None
+            running = previous.active() if previous else set()
+            if previous and running and (
+                saved["model"] != model["id"] or port_changed or chat_slots(saved, None) != slots
+                or compute != saved.get("compute", hardware.CPU)
+            ):
+                raise ValueError("Stop AI Station before changing its model, ports, chat slots, or backend.")
             if not auth:
                 auth = {"key": "sk-" + secrets.token_hex(24), "webui": secrets.token_hex(32)}
-                record(auth_path, auth)
             station = Station(root, model, ports, auth, slots, compute)
-            if not saved or not set(CORE).issubset(station.active()):
+            if not set(CORE).issubset(running):
                 guard_memory(station.model_ram + 1300)
             (root / "models").mkdir(exist_ok=True)
-            for name in FILES:
-                source, target = SOURCE / name, root / name
-                if source != target:
-                    shutil.copyfile(source, target)
-                    target.chmod(0o755 if name == "ai-station" else 0o644)
-            guide_path = root / "WORKSTATION_GUIDE.md"
-            if guide_file() != guide_path:
-                shutil.copyfile(guide_file(), guide_path)
-            version_path = root / "VERSION"
-            if version_file() != version_path:
-                shutil.copyfile(version_file(), version_path)
-                version_path.chmod(0o644)
-            # Keep the last working runtime settings until the new core can be
-            # started. Persist the requested tools so a plain retry resumes them.
-            intent = {**saved, "requested_tools": tools} if saved else settings
-            record(root / "settings.json", intent)
-            transfer_model(root, model)
-            station.compose("config", "--quiet")
-            station.compose("pull", "--policy", "missing", *CORE)
-            record(root / "settings.json", settings)
-            station.start(CORE, reconcile=True)
-            for tool in tools:
-                if station.install_tool(tool):
-                    installed.add(tool)
-                else:
-                    installed.discard(tool)
-                settings["tools"] = sorted(installed)
+
+            backup = save_upgrade(root, previous, running) if previous else None
+            try:
+                if not auth_path.exists():
+                    record(auth_path, auth)
+                replace_file(port_contract_file(), root / PORT_CONTRACT_NAME)
+                for name in FILES:
+                    replace_file(SOURCE / name, root / name)
+                (root / "ai-station").chmod(0o755)
+                replace_file(guide_file(), root / "WORKSTATION_GUIDE.md")
+                if not saved:
+                    # A first installation can resume the same selection.
+                    record(root / "settings.json", settings)
+                    replace_file(version_file(), root / "VERSION")
+                transfer_model(root, model)
+                station.compose("config", "--quiet")
+                station.compose("pull", "--policy", "missing", *CORE)
+                station.start(CORE, reconcile=True)
+                # Desktop configurators read the candidate ports and model from disk.
                 record(root / "settings.json", settings)
+                for tool in tools:
+                    if station.install_tool(tool):
+                        installed.add(tool)
+                    else:
+                        installed.discard(tool)
+                    settings["tools"] = sorted(installed)
+                    if not saved:
+                        record(root / "settings.json", settings)
+
+                record(root / "settings.json", settings)
+                replace_file(version_file(), root / "VERSION")
+            except (Exception, KeyboardInterrupt) as error:
+                if backup:
+                    try:
+                        recover_upgrade(root, backup)
+                    except Exception as recovery_error:
+                        raise ValueError(f"Upgrade failed: {error}. Automatic recovery failed: {recovery_error}. "
+                                         "Rerun setup to retry recovery.") from recovery_error
+                raise
+            if backup:
+                finish_upgrade(backup)
             print(f"AI Station installed. Inference backend: {compute['backend']}. Run {root / 'ai-station'} status or verify.")
             return
 
