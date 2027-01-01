@@ -171,6 +171,7 @@ class QualityGateContractTests(unittest.TestCase):
 
         approved = {
             ".github/workflows/development-workstation.yml",
+            ".github/workflows/website.yml",
             ".github/workflows/windows-release.yml",
         }
         tracked = subprocess.check_output(
