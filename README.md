@@ -10,7 +10,7 @@
 
 [![Latest stable release](https://img.shields.io/github/v/release/Ramtin-Karbaschi/ai-station?label=Stable%20release&style=flat-square)](https://github.com/Ramtin-Karbaschi/ai-station/releases/latest) [![MIT license](https://img.shields.io/badge/License-MIT-374151?style=flat-square)](LICENSE)
 
-[CLI installation](#install-from-the-command-line) · [Windows guide](install/windows/README.md) · [Linux guide](install/linux/README.md) · [Release notes](https://github.com/Ramtin-Karbaschi/ai-station/releases/latest)
+[Project website](https://ramtin-karbaschi.github.io/ai-station/) · [CLI installation](#install-from-the-command-line) · [Windows guide](install/windows/README.md) · [Linux guide](install/linux/README.md) · [Release notes](https://github.com/Ramtin-Karbaschi/ai-station/releases/latest)
 
 </div>
 
@@ -142,6 +142,7 @@ how Windows installers are verified.
 - [Documentation map](docs/README.md) and [support scope](docs/SUPPORT.md)
 - [Windows installation and troubleshooting](install/windows/README.md)
 - [Linux installation and troubleshooting](install/linux/README.md)
+- [Run GGUF models locally](https://ramtin-karbaschi.github.io/ai-station/run-gguf-models-locally/)
 - [Changes by release](CHANGELOG.md) and [contributing](CONTRIBUTING.md)
 
-[MIT License](LICENSE) · [Third-party notices](NOTICE.md)
+[MIT License](LICENSE) · [Copyright notice](NOTICE.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
