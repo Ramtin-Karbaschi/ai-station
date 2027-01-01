@@ -5,7 +5,7 @@ set -Eeuo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 output="${1:-$root/dist/linux}"
 name=AIStation-Linux.tar.gz
-inputs=(LICENSE VERSION install/workstation-ports.json install/README.md install/linux install/windows/README.md)
+inputs=(LICENSE NOTICE.md THIRD_PARTY_NOTICES.md VERSION install/workstation-ports.json install/README.md install/linux install/windows/README.md)
 
 if ! git -C "$root" diff --quiet HEAD -- "${inputs[@]}"; then
     echo "Commit Linux package inputs before building from HEAD." >&2

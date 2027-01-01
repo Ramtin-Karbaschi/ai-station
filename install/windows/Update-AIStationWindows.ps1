@@ -262,7 +262,9 @@ function Get-ManagedRollbackRoots {
         'scripts/windows_native_voice.py',
         'docs/windows/WORKSTATION_GUIDES.md',
         'VERSION',
-        'LICENSE'
+        'LICENSE',
+        'NOTICE.md',
+        'THIRD_PARTY_NOTICES.md'
     )
 }
 
@@ -343,6 +345,34 @@ function New-RollbackSnapshot {
     return $snapshot
 }
 
+function Restore-RollbackFile([string]$Source,[string]$Target) {
+    if (Test-Path -LiteralPath $Target -PathType Leaf) {
+        $before = Get-Item -LiteralPath $Source
+        $after = Get-Item -LiteralPath $Target
+        # A service can still hold a handle on an unchanged executable.
+        if ($before.Length -eq $after.Length -and
+            (Get-FileHash -LiteralPath $Source).Hash -eq (Get-FileHash -LiteralPath $Target).Hash) { return }
+    }
+    [IO.Directory]::CreateDirectory((Split-Path -Parent $Target)) | Out-Null
+    Copy-Item -LiteralPath $Source -Destination $Target -Force
+}
+
+function Restore-RollbackDirectory([string]$Source,[string]$Target) {
+    [IO.Directory]::CreateDirectory($Target) | Out-Null
+    foreach ($item in Get-ChildItem -LiteralPath $Target -Force) {
+        $previous = Join-Path $Source $item.Name
+        if (!(Test-Path -LiteralPath $previous) -or
+            (Test-Path -LiteralPath $previous -PathType Container) -ne $item.PSIsContainer) {
+            Remove-Item -LiteralPath $item.FullName -Recurse -Force
+        }
+    }
+    foreach ($item in Get-ChildItem -LiteralPath $Source -Force) {
+        $destination = Join-Path $Target $item.Name
+        if ($item.PSIsContainer) { Restore-RollbackDirectory $item.FullName $destination }
+        else { Restore-RollbackFile $item.FullName $destination }
+    }
+}
+
 function Restore-RollbackSnapshot {
     param([string]$Root, [string]$Snapshot)
     $manifestPath = Join-Path $Snapshot 'manifest.json'
@@ -357,14 +387,9 @@ function Restore-RollbackSnapshot {
         }
         $target = Assert-RollbackPath $Root (Join-Path $Root ($record.relative -replace '/', '\\'))
         Assert-NotReparse $target -Tree
-        if ($record.kind -eq 'directory') {
-            if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force }
-            [IO.Directory]::CreateDirectory($target) | Out-Null
-            Get-ChildItem -LiteralPath (Join-Path (Join-Path $Snapshot 'files') ($record.relative -replace '/', '\\')) -Force | Copy-Item -Destination $target -Recurse -Force | Out-Null
-        } else {
-            [IO.Directory]::CreateDirectory((Split-Path -Parent $target)) | Out-Null
-            Copy-Item -LiteralPath (Join-Path (Join-Path $Snapshot 'files') ($record.relative -replace '/', '\\')) -Destination $target -Force | Out-Null
-        }
+        $source = Join-Path (Join-Path $Snapshot 'files') $record.relative
+        if ($record.kind -eq 'directory') { Restore-RollbackDirectory $source $target }
+        else { Restore-RollbackFile $source $target }
     }
     $shortcuts = Get-StationShortcutPaths
     foreach ($shortcut in $shortcuts.Values) {
@@ -421,6 +446,28 @@ function Test-InstalledStartup {
     } finally {
         $check.Dispose()
     }
+}
+
+function Start-InstalledControlCenter([string]$Root,[string]$Version) {
+    $control = Join-Path $Root 'install/windows/AIStationControlCenter.ps1'
+    if (!(Test-Path -LiteralPath $control -PathType Leaf)) { throw 'The control center is missing.' }
+    $info = [Diagnostics.ProcessStartInfo]::new()
+    $info.FileName = Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell/v1.0/powershell.exe'
+    $info.Arguments = '-NoProfile -STA -ExecutionPolicy RemoteSigned -File "' + $control + '" -InstallRoot "' + $Root.TrimEnd('\') + '" -AppVersion "' + $Version + '"'
+    $info.WorkingDirectory = $Root
+    $info.UseShellExecute = $false
+    $info.CreateNoWindow = $true
+    $info.EnvironmentVariables.Remove('PSModulePath')
+    $process = [Diagnostics.Process]::Start($info)
+    try {
+        $deadline = [DateTime]::UtcNow.AddSeconds(30)
+        do {
+            if ($process.WaitForExit(250)) { throw "The control center exited with code $($process.ExitCode)." }
+            $process.Refresh()
+            if ($process.MainWindowHandle -ne [IntPtr]::Zero -and $process.MainWindowTitle -eq 'AI Station') { return }
+        } while ([DateTime]::UtcNow -lt $deadline)
+        throw 'The control center did not show its window within 30 seconds.'
+    } finally { $process.Dispose() }
 }
 
 function Get-UpgradeServiceHelper {
@@ -539,8 +586,12 @@ try {
         throw 'Invalid updater lock file.'
     }
 
+    # Older desktop updaters hold update.lock while they wait for Setup.
+    # Setup's transaction phases must be able to run inside that invocation.
+    $transactionLockPath = Join-Path $updates 'transaction.lock'
+    Assert-NotReparse $transactionLockPath
     if ($Action -in @('BeginSetup','CompleteSetup','RollbackSetup')) {
-        $applyLock = [IO.File]::Open($lockPath,'OpenOrCreate','ReadWrite','None')
+        $applyLock = [IO.File]::Open($transactionLockPath,'OpenOrCreate','ReadWrite','None')
         $pending = Read-UpgradeSnapshot $updates
         if ($Action -eq 'BeginSetup') {
             if ($pending) { Undo-StationUpgrade $InstallRoot $updates $pending }
@@ -620,6 +671,7 @@ try {
     $canReopen = !$parent -or $parent.WaitForExit(30000)
     if (!$canReopen) { throw 'Close AI Station and check again to install the update.' }
     $applyLock = [IO.File]::Open($lockPath, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
+    $transactionLock = [IO.File]::Open($transactionLockPath,'OpenOrCreate','ReadWrite','None')
     [void](Test-Installer $SetupPath $ReleaseVersion $Sha256)
     $pending = Read-UpgradeSnapshot $updates
     if ($pending) { throw 'A setup transaction is pending. Run Windows Setup in update mode to recover it first.' }
@@ -663,18 +715,14 @@ try {
     }
     Fail-Json $_.Exception.Message
 } finally {
+    if ($transactionLock) { $transactionLock.Dispose() }
     if ($applyLock) { $applyLock.Dispose() }
-    if ($Action -eq 'Apply' -and $canReopen -and (Test-Path -LiteralPath $control -PathType Leaf)) {
-        $command = @(
-            '-NoProfile','-STA','-ExecutionPolicy','RemoteSigned','-WindowStyle','Hidden','-File',('"' + $control + '"'),
-            '-InstallRoot',('"' + $InstallRoot.TrimEnd('\') + '"'),'-AppVersion',$launchVersion
-        )
-        $info = [Diagnostics.ProcessStartInfo]::new()
-        $info.FileName = Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell/v1.0/powershell.exe'
-        $info.Arguments = $command -join ' '
-        $info.UseShellExecute = $false
-        $info.CreateNoWindow = $true
-        $info.EnvironmentVariables.Remove('PSModulePath')
-        [Diagnostics.Process]::Start($info).Dispose()
+    if ($Action -eq 'Apply' -and $canReopen) {
+        try { Start-InstalledControlCenter $InstallRoot $launchVersion }
+        catch {
+            $message = 'AI Station could not reopen automatically. ' + $_.Exception.Message
+            [Console]::Error.WriteLine($message)
+            try { [IO.File]::WriteAllText((Join-Path $updates 'relaunch.log'), $message) } catch {}
+        }
     }
 }

@@ -56,6 +56,8 @@ Source: "{#RepoRoot}\install\windows\native\MediaModelDefaults.json"; DestDir: "
 Source: "{#RepoRoot}\scripts\windows_native_voice.py"; DestDir: "{app}\scripts"; Flags: ignoreversion
 Source: "{#RepoRoot}\docs\windows\WORKSTATION_GUIDES.md"; DestDir: "{app}\docs\windows"; Flags: ignoreversion
 Source: "{#RepoRoot}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#RepoRoot}\NOTICE.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#RepoRoot}\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [InstallDelete]
 Type: files; Name: "{app}\install\windows\native\N8nJob.cs"

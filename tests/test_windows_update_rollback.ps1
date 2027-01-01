@@ -44,6 +44,8 @@ try {
         if ($_.Exception.Message -notlike '*Setup wrote VERSION 0.1.0*') { throw }
     }
 
+    $lockedLauncher = Join-Path $managed 'unchanged-executable.exe'
+    Set-Content -LiteralPath $lockedLauncher -Value 'bytes shared with the running launcher'
     $snapshot = New-RollbackSnapshot $root $updates
     Set-Content -LiteralPath (Join-Path $managed 'old.ps1') -Value 'partial-new-content' -Encoding UTF8
     Set-Content -LiteralPath (Join-Path $managed 'new-from-failed-setup.ps1') -Value 'new' -Encoding UTF8
@@ -68,7 +70,10 @@ try {
     } catch {
         if ($_.Exception.Message -notlike 'Updated AI Station startup check exited*') { throw }
     }
-    Restore-RollbackSnapshot $root $snapshot
+    $launcherHandle = [IO.File]::Open($lockedLauncher, 'Open', 'Read', 'Read')
+    try { Restore-RollbackSnapshot $root $snapshot }
+    finally { $launcherHandle.Dispose() }
+    Assert-True ((Get-Content -LiteralPath $lockedLauncher -Raw).Trim() -eq 'bytes shared with the running launcher') 'Rollback modified a locked, unchanged launcher.'
 
     Assert-True ((Get-Content (Join-Path $root 'unins000.dat') -Raw).Trim() -eq 'old uninstaller metadata') 'The previous uninstaller metadata was not restored.'
     Assert-True (!(Test-Path -LiteralPath (Join-Path $root 'unins001.dat'))) 'New uninstaller metadata was retained.'

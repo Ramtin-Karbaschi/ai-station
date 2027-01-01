@@ -23,17 +23,46 @@ function Get-RunningServices($Status) {
     $Status.components | Where-Object { $_.owned -and $_.running } | ForEach-Object service
 }
 
+function Get-OwnedTaskHosts {
+    # Some older installations have auxiliary tasks outside the service
+    # manager's inventory. Their running host still maps the same launcher.
+    $launcher = Join-Path $root 'install/windows/AIStationLauncher.exe'
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    try {
+        $owners = @($identity.Name, ($identity.Name -split '\\')[-1], $identity.User.Value)
+    } finally { $identity.Dispose() }
+    Get-ScheduledTask -TaskPath '\' | Where-Object {
+        $_.Principal.UserId -in $owners -and
+        $_.Description -cin @('Managed by AI Station Windows native launcher', 'AI Station Windows service migration') -and
+        @($_.Actions).Count -eq 1 -and
+        $_.Actions[0].Execute -ieq $launcher -and
+        $_.Actions[0].Arguments -cmatch '^--task [a-zA-Z0-9+/=]+\.[a-zA-Z0-9+/=]*\.[a-zA-Z0-9+/=]*$'
+    }
+}
+
 if ($Action -eq 'Suspend') {
     $status = Invoke-InstalledManager Status
     $running = @(Get-RunningServices $status)
+    $managedTaskNames = @($status.components | Where-Object owned | ForEach-Object taskName)
+    $auxiliary = @(Get-OwnedTaskHosts | Where-Object { $_.State -eq 'Running' -and $_.TaskName -notin $managedTaskNames })
     if (!(Test-Path -LiteralPath $ReceiptPath -PathType Leaf)) {
-        [IO.File]::WriteAllText($ReceiptPath, (@{ services=$running } | ConvertTo-Json -Compress))
+        [IO.File]::WriteAllText($ReceiptPath, (@{services=$running; taskHosts=@($auxiliary | ForEach-Object TaskName)} | ConvertTo-Json -Compress))
     }
+    foreach ($task in $auxiliary) { Stop-ScheduledTask -InputObject $task }
     if ($running.Count) {
         $null = Invoke-InstalledManager Stop
         if (@(Get-RunningServices (Invoke-InstalledManager Status)).Count) {
             throw 'AI Station managed services did not stop.'
         }
+    }
+    if ($auxiliary.Count) {
+        $deadline = [DateTime]::UtcNow.AddSeconds(10)
+        do {
+            $stillRunning = @(Get-OwnedTaskHosts | Where-Object { $_.State -eq 'Running' -and $_.TaskName -in $auxiliary.TaskName })
+            if (!$stillRunning.Count) { break }
+            Start-Sleep -Milliseconds 250
+        } while ([DateTime]::UtcNow -lt $deadline)
+        if ($stillRunning.Count) { throw 'An AI Station background task still holds the application launcher.' }
     }
     return
 }
@@ -56,16 +85,31 @@ foreach ($name in $requested) {
         throw "Previously running service $name cannot be restarted."
     }
 }
+$requestedHosts = @()
+if ($receipt.taskHosts) { $requestedHosts = @($receipt.taskHosts) }
+if ($requestedHosts.Count) {
+    $taskHosts = @(Get-OwnedTaskHosts)
+    foreach ($name in $requestedHosts) {
+        $task = $taskHosts | Where-Object TaskName -eq $name | Select-Object -First 1
+        if (!$task) { throw 'A previously running AI Station task host is unavailable.' }
+        if ($task.State -ne 'Running') { Start-ScheduledTask -InputObject $task }
+    }
+}
 $deadline = [DateTime]::UtcNow.AddSeconds(45)
 do {
     $running = @(Get-RunningServices (Invoke-InstalledManager Status))
     $missing = @($requested | Where-Object { $_ -notin $running })
     $extra = @()
     if ($KeepReceipt) { $extra = @($running | Where-Object { $_ -notin $requested }) }
-    if (!$missing.Count -and !$extra.Count) {
+    $missingHosts = @()
+    if ($requestedHosts.Count) {
+        $runningHosts = @(Get-OwnedTaskHosts | Where-Object State -eq 'Running' | ForEach-Object TaskName)
+        $missingHosts = @($requestedHosts | Where-Object { $_ -notin $runningHosts })
+    }
+    if (!$missing.Count -and !$extra.Count -and !$missingHosts.Count) {
         if (!$KeepReceipt) { [IO.File]::Delete($ReceiptPath) }
         return
     }
     Start-Sleep -Milliseconds 250
 } while ([DateTime]::UtcNow -lt $deadline)
-throw "Service recovery did not match the previous state. Missing: $($missing -join ', '). Unexpected: $($extra -join ', ')."
+throw "Service recovery did not match the previous state. Missing: $($missing -join ', '). Unexpected: $($extra -join ', '). Background tasks missing: $($missingHosts.Count)."

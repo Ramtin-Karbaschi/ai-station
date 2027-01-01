@@ -24,6 +24,14 @@ class WindowsUpdateContractTests(unittest.TestCase):
         self.assertIn("DesktopDirectory", text)
         self.assertIn("GetFolderPath('Programs')", text)
 
+    def test_setup_phases_do_not_reacquire_legacy_updater_lock(self):
+        text = (ROOT / "install/windows/Update-AIStationWindows.ps1").read_text(encoding="utf-8")
+        begin = text.index("if ($Action -in @('BeginSetup','CompleteSetup','RollbackSetup'))")
+        phases = text[begin:text.index("if (!$CurrentVersion)", begin)]
+        self.assertIn("[IO.File]::Open($transactionLockPath,", phases)
+        self.assertNotIn("[IO.File]::Open($lockPath,", phases)
+        self.assertIn("$transactionLock = [IO.File]::Open($transactionLockPath,", text)
+
     def test_control_center_has_noninteractive_startup_contract(self):
         text = (ROOT / "install/windows/AIStationControlCenter.ps1").read_text(encoding="utf-8")
         self.assertIn("[switch]$StartupCheck", text)

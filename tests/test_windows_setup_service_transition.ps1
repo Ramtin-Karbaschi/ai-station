@@ -6,7 +6,28 @@ $native = Join-Path $root 'install/windows/native'
 $receipt = Join-Path $root 'resume.json'
 $started = [Collections.Generic.List[string]]::new()
 
-function Start-ScheduledTask([string]$TaskPath,[string]$TaskName) {
+$fixtureAuxiliaryTask = [pscustomobject]@{
+    TaskName='Fixture auxiliary'
+    State='Running'
+    Principal=@{UserId=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value}
+    Description='AI Station Windows service migration'
+    Actions=@(@{
+        Execute=Join-Path $root 'install/windows/AIStationLauncher.exe'
+        Arguments='--task YQ==.Yg==.Yw=='
+    })
+}
+
+function Get-ScheduledTask([string]$TaskPath) { $fixtureAuxiliaryTask }
+function Stop-ScheduledTask($InputObject) {
+    if ($InputObject -ne $fixtureAuxiliaryTask) { throw 'Unexpected scheduled task stop' }
+    $fixtureAuxiliaryTask.State = 'Ready'
+}
+function Start-ScheduledTask([string]$TaskPath,[string]$TaskName,$InputObject) {
+    if ($InputObject) {
+        if ($InputObject -ne $fixtureAuxiliaryTask) { throw 'Unexpected scheduled task start' }
+        $fixtureAuxiliaryTask.State = 'Running'
+        $TaskName = $InputObject.TaskName
+    }
     $started.Add($TaskName)
     [IO.File]::WriteAllText((Join-Path $root $TaskName),'running')
 }
@@ -28,8 +49,10 @@ exit 0
 '@ | Set-Content -LiteralPath (Join-Path $native 'StationPower.ps1') -Encoding UTF8
     & $transition -Action Suspend -InstallRoot $root -ReceiptPath $receipt
     if (!(Test-Path -LiteralPath (Join-Path $root 'stopped'))) { throw 'Installed services were not paused.' }
+    if ($fixtureAuxiliaryTask.State -ne 'Ready') { throw 'The shared launcher task was not paused.' }
     & $transition -Action Resume -InstallRoot $root -ReceiptPath $receipt
-    if (($started -join ',') -cne 'Fixture Core,Fixture Workflows') { throw 'Resume did not restore exactly the services that were running.' }
+    if (($started -join ',') -cne 'Fixture Core,Fixture Workflows,Fixture auxiliary') { throw 'Resume did not restore exactly the services that were running.' }
+    if ($fixtureAuxiliaryTask.State -ne 'Running') { throw 'The shared launcher task was not resumed.' }
     if (Test-Path -LiteralPath $receipt) { throw 'Resume receipt was not cleared.' }
     'Setup service transition passed.'
 } finally {

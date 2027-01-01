@@ -37,7 +37,7 @@ trap 'rm -rf -- "$WORK_DIR"' EXIT
 STAGE="$WORK_DIR/$NAME"
 mkdir -p "$STAGE/install/windows" "$STAGE/install/linux" "$STAGE/AI Station"
 
-cp -a "$ROOT/VERSION" "$STAGE/"
+cp -a "$ROOT/VERSION" "$ROOT/LICENSE" "$ROOT/NOTICE.md" "$ROOT/THIRD_PARTY_NOTICES.md" "$STAGE/"
 cp -a "$ROOT/install/README.md" "$ROOT/install/workstation-ports.json" "$STAGE/install/"
 cp -a "$ROOT/install/windows/README.md" "$STAGE/install/windows/"
 cp -a "$ROOT/install/linux/README.md" "$STAGE/install/linux/"
