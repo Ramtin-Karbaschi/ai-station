@@ -1,86 +1,147 @@
 <div align="center">
 
-<img src="docs/assets/ai-station-banner.svg" alt="AI Station" width="100%">
+<img src="install/windows/AIStation.png" alt="" width="84" height="84">
 
-[Download](https://github.com/Ramtin-Karbaschi/ai-station/releases/latest) ·
-[Windows guide](install/windows/README.md) ·
-[Linux guide](install/linux/README.md) ·
-[Documentation](docs/README.md)
+<h1>AI Station</h1>
+
+<p><strong>A local AI workstation for Windows and Linux</strong></p>
+
+<a href="https://github.com/Ramtin-Karbaschi/ai-station/releases/latest/download/AIStation-Setup.exe"><img src="https://img.shields.io/badge/Download_for_Windows-173F76?style=for-the-badge" alt="Download AI Station for Windows"></a> <a href="https://github.com/Ramtin-Karbaschi/ai-station/releases/latest/download/AIStation-Linux.tar.gz"><img src="https://img.shields.io/badge/Download_for_Linux-14625D?style=for-the-badge&amp;logo=linux&amp;logoColor=white" alt="Download AI Station for Linux"></a>
+
+[![Latest stable release](https://img.shields.io/github/v/release/Ramtin-Karbaschi/ai-station?label=Stable%20release&style=flat-square)](https://github.com/Ramtin-Karbaschi/ai-station/releases/latest) [![MIT license](https://img.shields.io/badge/License-MIT-374151?style=flat-square)](LICENSE)
+
+[CLI installation](#install-from-the-command-line) · [Windows guide](install/windows/README.md) · [Linux guide](install/linux/README.md) · [Release notes](https://github.com/Ramtin-Karbaschi/ai-station/releases/latest)
 
 </div>
 
 ## Overview
 
-AI Station runs AI models on your computer. Use it to chat with a local
-model, build ComfyUI workflows, automate tasks with n8n, or connect an
-editor to the same local model server.
+AI Station is an open-source, self-hosted workstation for running large
+language models on your own computer. Run GGUF models with llama.cpp,
+connect apps through an OpenAI-compatible LiteLLM gateway, and choose the
+tools you want for chat, media, coding, and automation.
 
-The Windows app brings installed tools, models, ports, guides, and updates
-into one place. The Linux installer provides the same core inference stack
-with command-line controls and optional clients. Choose the tools you
-want during setup.
+| Use case | Tools |
+| --- | --- |
+| Local AI chat | Ask questions and work with your local models in Open WebUI. |
+| Generative media | Build ComfyUI workflows for image, video, and music generation. Models and hardware requirements vary by workflow. |
+| AI-assisted coding | Connect VS Code and Continue to the same local model gateway. |
+| Workflow automation | Use n8n to call local models and connect the services you select. |
+| Speech tools | Transcribe audio with local ASR or generate speech with Piper, including English and Persian voices. |
+
+[![llama.cpp inference](https://img.shields.io/badge/llama.cpp-Inference-305A77?style=flat-square)](https://github.com/ggml-org/llama.cpp) [![LiteLLM gateway](https://img.shields.io/badge/LiteLLM-Gateway-5A4691?style=flat-square)](https://github.com/BerriAI/litellm) [![ComfyUI media workflows](https://img.shields.io/badge/ComfyUI-Media-396648?style=flat-square)](https://github.com/Comfy-Org/ComfyUI) [![n8n workflow automation](https://img.shields.io/badge/n8n-Automation-9E3A52?style=flat-square&logo=n8n&logoColor=white)](https://github.com/n8n-io/n8n)
 
 ## Quick start
 
-| Platform | Download | Install |
+| Platform | Download and verify | Requirements |
 | --- | --- | --- |
-| Windows x64 | [Setup](https://github.com/Ramtin-Karbaschi/ai-station/releases/latest/download/AIStation-Setup.exe) · [SHA-256](https://github.com/Ramtin-Karbaschi/ai-station/releases/latest/download/AIStation-Setup.exe.sha256) | Verify the checksum, run Setup, and open **AI Station** from Start. Windows build 19041 or later is required. |
-| Linux x64 | [Archive](https://github.com/Ramtin-Karbaschi/ai-station/releases/latest/download/AIStation-Linux.tar.gz) · [SHA-256](https://github.com/Ramtin-Karbaschi/ai-station/releases/latest/download/AIStation-Linux.tar.gz.sha256) | Install Docker Engine and Compose v2, verify the archive, and run the bundled installer. |
+| Windows x64 | [Setup](https://github.com/Ramtin-Karbaschi/ai-station/releases/latest/download/AIStation-Setup.exe) · [SHA-256](https://github.com/Ramtin-Karbaschi/ai-station/releases/latest/download/AIStation-Setup.exe.sha256) | Windows build 19041 or later. Setup uses native Windows runtimes. |
+| Linux x86-64 | [Archive](https://github.com/Ramtin-Karbaschi/ai-station/releases/latest/download/AIStation-Linux.tar.gz) · [SHA-256](https://github.com/Ramtin-Karbaschi/ai-station/releases/latest/download/AIStation-Linux.tar.gz.sha256) | Python 3.11 or later, Bash, curl, and a local Docker Engine with Compose v2. |
 
-Both installers need internet access for initial downloads. Model size,
-free memory, and the available backend determine what each computer can run.
+Initial setup downloads the runtimes and model files. Model size,
+available memory, and acceleration determine which workloads fit your
+machine. Windows users start with the desktop control center. Linux users
+manage the workstation with the bundled `ai-station` command.
 
-On Linux, run the following from the download directory:
+Unsigned Windows installers may trigger Microsoft Defender SmartScreen or
+be blocked on managed devices. Check the release notes and verify the
+checksum before running Setup.
 
-~~~bash
-sha256sum --check AIStation-Linux.tar.gz.sha256
-tar -xzf AIStation-Linux.tar.gz
-cd ai-station-linux
-bash install/linux/install-ai-station.sh --plan --tool open-webui
-bash install/linux/install-ai-station.sh --tool open-webui
+## Install from the command line
+
+### Windows PowerShell
+
+This example downloads the latest stable installer and installs the core
+components with progress visible. Run it in a writable download folder.
+
+~~~powershell
+$release = 'https://github.com/Ramtin-Karbaschi/ai-station/releases/latest/download'
+Invoke-WebRequest "$release/AIStation-Setup.exe" -OutFile 'AIStation-Setup.exe' -UseBasicParsing -ErrorAction Stop
+Invoke-WebRequest "$release/AIStation-Setup.exe.sha256" -OutFile 'AIStation-Setup.exe.sha256' -UseBasicParsing -ErrorAction Stop
+
+$expected = ((Get-Content 'AIStation-Setup.exe.sha256' -Raw).Trim() -split '\s+')[0]
+$actual = (Get-FileHash 'AIStation-Setup.exe' -Algorithm SHA256).Hash
+if ($expected -notmatch '^[a-fA-F0-9]{64}$' -or $actual -ine $expected) {
+    throw 'Installer checksum does not match.'
+}
+
+$setup = Start-Process -FilePath '.\AIStation-Setup.exe' -ArgumentList @(
+    '/SILENT', '/SP-', '/NORESTART', '/TYPE=custom',
+    '/COMPONENTS=llama_cpp,litellm,comfyui'
+) -Wait -PassThru
+if ($setup.ExitCode -ne 0) { throw "Setup exited with code $($setup.ExitCode)." }
 ~~~
 
-To upgrade from Windows 0.1.0, use the new installer in update mode.
-The [Windows guide](install/windows/README.md#update-and-recover) shows
-the command. Starting with 0.1.5, the sidebar offers stable updates.
-On Linux, run the installer from the new archive against the same prefix.
+Open **AI Station** from Start. To select optional tools in the wizard, run
+the verified installer without the CLI flags.
+
+### Linux Bash
+
+This example previews and then installs the workstation with Open WebUI.
+Run it as the user who will operate AI Station and has access to the local
+Docker socket.
+
+~~~bash
+release='https://github.com/Ramtin-Karbaschi/ai-station/releases/latest/download'
+
+(
+  set -e
+  curl -fLO "$release/AIStation-Linux.tar.gz"
+  curl -fLO "$release/AIStation-Linux.tar.gz.sha256"
+  sha256sum --check AIStation-Linux.tar.gz.sha256
+  tar -xzf AIStation-Linux.tar.gz
+  cd ai-station-linux
+  bash install/linux/install-ai-station.sh --plan --tool open-webui
+  bash install/linux/install-ai-station.sh --tool open-webui
+
+  station="${XDG_DATA_HOME:-$HOME/.local/share}/ai-station/ai-station"
+  "$station" verify
+)
+~~~
+
+The `verify` command checks local chat and gateway authentication. From
+the installation directory, run `./ai-station guide` for offline instructions.
+
+### Upgrade an existing installation
+
+On Windows, use **About → Check for updates** or follow the
+[manual update and recovery guide](install/windows/README.md#update-and-recover).
+On Linux, run the new installer against the existing installation path.
+See [Linux upgrade and recovery](install/linux/README.md).
 
 ## Architecture
 
-llama.cpp runs chat models and LiteLLM provides the shared, OpenAI-compatible
-API at `http://127.0.0.1:4000/v1` by default. ComfyUI runs media workflows.
-Optional clients and services use local endpoints. Windows runs natively.
-The Linux workstation uses Docker Compose and detects whether it can use CUDA.
+<img src="docs/assets/ai-station-banner.svg" alt="AI Station architecture. Chat, editor, and workflow clients reach llama.cpp through LiteLLM. ComfyUI and speech tools run as local services." width="100%">
 
-The repository also provides a [managed Compose deployment](docs/INSTALLATION.md)
-with its own operational model. See the [architecture guide](docs/ARCHITECTURE.md)
-for component boundaries and request flows.
+The default local API is `http://127.0.0.1:4000/v1`. LiteLLM handles
+authenticated access and llama.cpp loads the selected GGUF model. The
+Linux workstation uses Docker Compose and selects CPU inference or a
+compatible NVIDIA CUDA backend. Windows uses native runtimes.
+
+For the separate managed Compose deployment, see the
+[installation guide](docs/INSTALLATION.md) and
+[architecture reference](docs/ARCHITECTURE.md).
 
 ## Security
 
-Default service ports bind to loopback. Keep the gateway key private and
-verify release checksums before running an installer. Model and package
-downloads, update checks, and external integrations use the network.
-See the [threat model](docs/security/THREAT_MODEL.md) for trust boundaries.
+Default service ports bind to loopback. Keep your gateway key private.
+Downloads, update checks, and enabled third-party integrations can use the
+network. Review the [threat model](docs/security/THREAT_MODEL.md) before
+opening a service to other devices.
 
-## Code signing policy
+### Code signing policy
 
-The [project maintainer](https://github.com/Ramtin-Karbaschi) manages source
-changes, reviews contributions, and approves requests to sign AI Station
-Windows installers. The release notes declare whether the Windows installer
-has an Authenticode signature. Unsigned releases may trigger a SmartScreen
-warning or be blocked by local policy. Verify the download against its SHA-256
-file before running Setup.
-See the [release guide](docs/WORKSTATION_RELEASE.md#windows-code-signing).
-
-AI Station uses network connections for installer and model downloads,
-release checks, and integrations you enable. The optional clients apply
-their own privacy policies to features you use through them.
+The [project maintainer](https://github.com/Ramtin-Karbaschi) reviews changes
+and approves Windows signing requests. Each release states its
+Authenticode status and includes SHA-256 checksums. The
+[release guide](docs/WORKSTATION_RELEASE.md#windows-code-signing) explains
+how Windows installers are verified.
 
 ## Documentation
 
-- [Installation guides](install/README.md) and [support scope](docs/SUPPORT.md)
-- [Operations and recovery](docs/OPERATIONS.md) and [troubleshooting](docs/TROUBLESHOOTING.md)
-- [Contributing](CONTRIBUTING.md) and [changelog](CHANGELOG.md)
+- [Documentation map](docs/README.md) and [support scope](docs/SUPPORT.md)
+- [Windows installation and troubleshooting](install/windows/README.md)
+- [Linux installation and troubleshooting](install/linux/README.md)
+- [Changes by release](CHANGELOG.md) and [contributing](CONTRIBUTING.md)
 
 [MIT License](LICENSE) · [Third-party notices](NOTICE.md)
