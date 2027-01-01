@@ -54,10 +54,10 @@ LiteLLM virtual key, not a document corpus. See
 `docs/clients/OPENWEBUI.md`.
 
 They are separate accounts. Create the first Open WebUI user on first visit.
-LiteLLM admin credentials are generated at install time under:
+Setup writes the LiteLLM admin credentials to this path inside the installation:
 
 ~~~text
-\\wsl.localhost\Ubuntu\opt\ai-station\secrets\litellm_ui_credentials.txt
+secrets/litellm_ui_credentials.txt
 ~~~
 
 (Manager menu can also show them.)

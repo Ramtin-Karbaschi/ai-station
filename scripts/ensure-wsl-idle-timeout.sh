@@ -22,7 +22,7 @@ find_wslconfig() {
   # Common single-user workstation layout
   for candidate in /mnt/c/Users/*/.wslconfig; do
     [[ -f "$candidate" ]] || continue
-    # Skip Default / Public / Administrator templates when RamtiN-style profiles exist
+    # Skip the shared and default profile templates.
     case "$candidate" in
       */Users/Public/*|*/Users/Default/*|*/Users/Default\ User/*) continue ;;
     esac
