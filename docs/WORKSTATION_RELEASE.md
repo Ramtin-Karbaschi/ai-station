@@ -112,23 +112,39 @@ a checked contract and a live result.
 
 ## Stage and publish
 
-1. Validate the changes on `development` and prepare the release commit on
-   `stage`. Dispatch **Workstation installer release** from `stage` with the
-   value from `VERSION`. Choose the Windows signature status before building.
-2. Download both artifacts from the same successful run. Confirm its source
-   commit, the installer versions, checksums, and Windows SBOM digest. Run
-   live acceptance on those files and retain them for release.
-3. Fast-forward `main` to the accepted commit and create `v<version>` on it.
-   Attach the two accepted installers, their SHA-256 files, and the Windows
-   SBOM to a draft. Confirm the downloaded draft assets match the tested files
-   byte for byte before publishing.
-4. In the release notes give the system requirements, download and checksum
-   steps, first launch, and upgrade path. State the Authenticode status. For an
-   unsigned installer, explain the possible SmartScreen warning and managed
-   device restrictions. Link to both installation guides. Check every public
-   attachment and note for private hostnames, paths, addresses and test details.
-5. Publish the draft, download the installers from the public release, and
-   confirm their digests match the files used for acceptance.
+Use Python 3.11 or later, Git, and an authenticated GitHub CLI with repository
+write access. Run the release command from the repository root.
+
+1. Validate the changes on `development` and set `VERSION` there. Stage that
+   exact commit with `python scripts/publish-workstation-release.py stage`.
+   The command only advances branches that can fast-forward.
+2. Dispatch **Workstation installer release** from `stage` with the value from
+   `VERSION` and the intended Windows signature status. Download both
+   artifacts from the successful run and complete live acceptance on them.
+   Record the run ID and the source commit in the private acceptance record.
+3. Write public release notes with the requirements, checksum instructions,
+   first launch, and upgrade path. State the Authenticode status and include
+   both platform guides. For unsigned installers, explain the possible
+   SmartScreen warning and managed device restrictions.
+4. Publish the accepted run with the command below. Use the same run ID
+   recorded during acceptance. The command validates the workflow and commit,
+   verifies the artifact checksums, advances `main` and creates the tag in one
+   Git transaction. It checks the uploaded draft digests and all three branch
+   tips before publishing.
+
+   ~~~text
+   python scripts/publish-workstation-release.py publish --run-id RUN_ID --notes-file RELEASE_NOTES.md
+   ~~~
+
+5. Use `python scripts/publish-workstation-release.py status` to verify that
+   `development`, `stage`, and `main` show the same commit. Download the public
+   installers and compare their digests with the files used for acceptance.
+
+Keep `development` and `stage` on the accepted commit until publication is
+confirmed. If either branch advances, stage the new candidate and repeat
+validation. A retry of the same run can resume a draft with matching assets.
+Use fast-forward promotions to carry the tested commit through all three
+branches. Keep merge and squash operations within development before staging.
 
 Keep the original assets of previous releases available at their existing
 URLs. [NIST Secure Software Development Framework](https://csrc.nist.gov/pubs/sp/800/218/final)

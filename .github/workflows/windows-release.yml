@@ -43,6 +43,16 @@ jobs:
           if ($env:SIGN_WINDOWS -eq 'true' -and $env:GITHUB_REF -ne 'refs/heads/stage') {
             throw 'Dispatch signed acceptance builds from stage.'
           }
+          if ($env:GITHUB_REF -eq 'refs/heads/stage') {
+            $heads = @{}
+            git ls-remote --heads "https://github.com/$env:GITHUB_REPOSITORY.git" refs/heads/stage refs/heads/development | ForEach-Object {
+              $head, $ref = $_ -split '\s+', 2
+              $heads[$ref] = $head
+            }
+            if ($LASTEXITCODE -ne 0 -or $heads['refs/heads/stage'] -ne $env:GITHUB_SHA -or $heads['refs/heads/development'] -ne $env:GITHUB_SHA) {
+              throw 'Stage and development must both point to the commit being validated.'
+            }
+          }
           $required = @(
             'install/windows/AIStationSetup.iss',
             'install/windows/Build-AIStationSetup.ps1',
@@ -184,6 +194,7 @@ jobs:
           bash -n install/linux/install-ai-station.sh scripts/build-linux-workstation.sh
           python3 -m unittest discover -s tests -p 'test_linux_*.py'
           python3 -m unittest discover -s tests -p test_continue_tool.py
+          python3 -m unittest discover -s tests -p test_workstation_release.py
           bash scripts/docs-audit.sh
       - name: Build and hash the installer
         run: bash scripts/build-linux-workstation.sh
