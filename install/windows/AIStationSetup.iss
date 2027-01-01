@@ -312,8 +312,8 @@ begin
     end;
     if ExpandConstant('{param:AISTATIONMANAGEDUPDATE|0}') = '1' then
     begin
-      if not FileExists(ExpandConstant('{app}\state\windows\updates\pending.json')) then
-        Result := 'The managed update is missing its recovery journal.';
+      if not RunUpdatePhase('PrepareManagedSetup') then
+        Result := 'The managed update could not prepare its service recovery. See the Setup log.';
     end
     else
     begin

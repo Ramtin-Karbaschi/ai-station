@@ -32,6 +32,16 @@ class WindowsUpdateContractTests(unittest.TestCase):
         self.assertNotIn("[IO.File]::Open($lockPath,", phases)
         self.assertIn("$transactionLock = [IO.File]::Open($transactionLockPath,", text)
 
+    def test_setup_upgrades_an_in_progress_legacy_service_receipt(self):
+        updater = (ROOT / "install/windows/Update-AIStationWindows.ps1").read_text(encoding="utf-8")
+        setup = (ROOT / "install/windows/AIStationSetup.iss").read_text(encoding="utf-8")
+        start = updater.index("if ($Action -eq 'PrepareManagedSetup')")
+        compatibility = updater[start:updater.index("# Older desktop updaters", start)]
+        self.assertIn("RunUpdatePhase('PrepareManagedSetup')", setup)
+        self.assertIn("Read-UpgradeSnapshot", compatibility)
+        self.assertIn("Copy-Item -LiteralPath (Get-UpgradeServiceHelper)", compatibility)
+        self.assertNotIn("[IO.File]::Open", compatibility)
+
     def test_control_center_has_noninteractive_startup_contract(self):
         text = (ROOT / "install/windows/AIStationControlCenter.ps1").read_text(encoding="utf-8")
         self.assertIn("[switch]$StartupCheck", text)

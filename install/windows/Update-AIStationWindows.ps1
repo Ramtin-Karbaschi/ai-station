@@ -1,7 +1,7 @@
 ﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('Check', 'Prepare', 'Apply', 'BeginSetup', 'CompleteSetup', 'RollbackSetup')]
+    [ValidateSet('Check', 'Prepare', 'Apply', 'PrepareManagedSetup', 'BeginSetup', 'CompleteSetup', 'RollbackSetup')]
     [string]$Action,
     [Parameter(Mandatory = $true)]
     [string]$InstallRoot,
@@ -584,6 +584,28 @@ try {
     $lockPath = Join-Path $updates 'update.lock'
     if ([IO.File]::Exists($lockPath) -and ([IO.File]::GetAttributes($lockPath) -band [IO.FileAttributes]::ReparsePoint)) {
         throw 'Invalid updater lock file.'
+    }
+
+    if ($Action -eq 'PrepareManagedSetup') {
+        # The parent updater owns the transaction and reuses this helper on
+        # success and rollback. Setup can extend an older service receipt here.
+        $pending = Read-UpgradeSnapshot $updates
+        if (!$pending) { throw 'The managed update is missing its recovery journal.' }
+        Assert-NotReparse $pending
+        $receiptPath = Join-Path $pending 'services.json'
+        $helper = Join-Path $pending 'ServiceTransition.ps1'
+        Assert-NotReparse $receiptPath
+        Assert-NotReparse $helper
+        $receipt = Get-Content -LiteralPath $receiptPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        if (!$receipt.PSObject.Properties['taskHosts']) {
+            $nextHelper = "$helper.$([guid]::NewGuid().ToString('N')).tmp"
+            try {
+                Copy-Item -LiteralPath (Get-UpgradeServiceHelper) -Destination $nextHelper
+                [IO.File]::Replace($nextHelper, $helper, [NullString]::Value)
+            } finally { [IO.File]::Delete($nextHelper) }
+            Invoke-UpgradeServices $InstallRoot $pending Suspend
+        }
+        exit 0
     }
 
     # Older desktop updaters hold update.lock while they wait for Setup.

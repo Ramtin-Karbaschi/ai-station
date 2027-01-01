@@ -54,6 +54,20 @@ exit 0
     if (($started -join ',') -cne 'Fixture Core,Fixture Workflows,Fixture auxiliary') { throw 'Resume did not restore exactly the services that were running.' }
     if ($fixtureAuxiliaryTask.State -ne 'Running') { throw 'The shared launcher task was not resumed.' }
     if (Test-Path -LiteralPath $receipt) { throw 'Resume receipt was not cleared.' }
+    foreach ($name in @($started)) { [IO.File]::Delete((Join-Path $root $name)) }
+    $started.Clear()
+    # Simulate the 0.1.6 updater after it has already stopped the core services.
+    [IO.File]::WriteAllText($receipt, '{"services":["Core","Workflows"]}')
+    & $transition -Action Suspend -InstallRoot $root -ReceiptPath $receipt
+    $legacyReceipt = Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json
+    if (($legacyReceipt.services -join ',') -cne 'Core,Workflows' -or
+        ($legacyReceipt.taskHosts -join ',') -cne 'Fixture auxiliary') {
+        throw 'The compatibility check replaced the original service state or lost the shared launcher task.'
+    }
+    & $transition -Action Resume -InstallRoot $root -ReceiptPath $receipt
+    if (($started -join ',') -cne 'Fixture Core,Fixture Workflows,Fixture auxiliary') {
+        throw 'Resume did not restore the legacy service transaction.'
+    }
     'Setup service transition passed.'
 } finally {
     if ((Split-Path -Parent $root) -eq [IO.Path]::GetTempPath().TrimEnd('\') -and (Split-Path -Leaf $root) -match '^AIStation-SetupServices-[a-f0-9]{32}$') {

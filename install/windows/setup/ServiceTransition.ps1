@@ -45,8 +45,23 @@ if ($Action -eq 'Suspend') {
     $running = @(Get-RunningServices $status)
     $managedTaskNames = @($status.components | Where-Object owned | ForEach-Object taskName)
     $auxiliary = @(Get-OwnedTaskHosts | Where-Object { $_.State -eq 'Running' -and $_.TaskName -notin $managedTaskNames })
-    if (!(Test-Path -LiteralPath $ReceiptPath -PathType Leaf)) {
-        [IO.File]::WriteAllText($ReceiptPath, (@{services=$running; taskHosts=@($auxiliary | ForEach-Object TaskName)} | ConvertTo-Json -Compress))
+    $receipt = if (Test-Path -LiteralPath $ReceiptPath -PathType Leaf) {
+        Get-Content -LiteralPath $ReceiptPath -Raw | ConvertFrom-Json
+    }
+    if ($receipt -and !$receipt.PSObject.Properties['services']) {
+        throw 'The service recovery receipt is missing its service list.'
+    }
+    if (!$receipt -or !$receipt.PSObject.Properties['taskHosts']) {
+        # A pre-existing receipt records the services before the caller stopped them.
+        $original = $running
+        if ($receipt) { $original = @($receipt.services | Where-Object { $_ }) }
+        $state = @{services=@($original); taskHosts=@($auxiliary | ForEach-Object TaskName)}
+        $nextReceipt = "$ReceiptPath.$([guid]::NewGuid().ToString('N')).tmp"
+        try {
+            [IO.File]::WriteAllText($nextReceipt, ($state | ConvertTo-Json -Compress))
+            if ($receipt) { [IO.File]::Replace($nextReceipt, $ReceiptPath, [NullString]::Value) }
+            else { [IO.File]::Move($nextReceipt, $ReceiptPath) }
+        } finally { [IO.File]::Delete($nextReceipt) }
     }
     foreach ($task in $auxiliary) { Stop-ScheduledTask -InputObject $task }
     if ($running.Count) {
